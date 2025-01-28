@@ -1,0 +1,20 @@
+{
+  "name": "meetingsdk-headless-linux-sample",
+  "version": "1.0.0",
+  "description": "This sample demonstrates how you can run the Zoom Meeting SDK for Linux within a Docker container and configure it for a variety of use cases through an intuitive CLI or through a configuration file.",
+  "main": "index.js",
+  "directories": {
+    "lib": "lib"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "express": "^4.21.2",
+    "toml": "^3.0.0",
+    "tomlify": "^0.2.2"
+  }
+}
