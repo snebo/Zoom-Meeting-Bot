@@ -2,7 +2,10 @@ services:
   zoomsdk: &zoomsdk
     build: ./
     platform: linux/amd64
+    environment:
+      - display-name=${display-name}
+      - join-url=${join-url}
     volumes:
-     - .:/tmp/meeting-sdk-linux-sample
+      - .:/tmp/meeting-sdk-linux-sample
     ports:
       - "3000:3000"
