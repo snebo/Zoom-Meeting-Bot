@@ -13,8 +13,10 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@zoom/appssdk": "^0.16.25",
     "express": "^4.21.2",
     "toml": "^3.0.0",
-    "tomlify": "^0.2.2"
+    "tomlify": "^0.2.2",
+    "ws": "^8.18.0"
   }
 }

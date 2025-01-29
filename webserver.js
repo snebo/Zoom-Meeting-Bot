@@ -4,10 +4,14 @@ const express = require('express')
 const tomlify = require('tomlify'); // converting json to toml
 const toml = require('toml'); // for reading a toml file
 const { exec } = require('child_process'); // starting a child process -docker-
+const ws = require('ws')
+const ZoomDataCollector = require('./src/js/zoom-data-collector');
 
 const app = express()
 const CONFIG_PATH = path.join(__dirname, 'config.toml') // path to config file
+const DATA_DIR = path.join(__dirname, 'meeting-data')
 
+const dataCollector = new ZoomDataCollector()
 app.use(express.json()) // tells our server to return json
 
 // get the current config
@@ -32,7 +36,7 @@ app.get('/config', (req, res) => {
  * @meeting_id zoom meeting id (*optional)
  * @meeting_password zoom meeting password (*optional, but required with meeting_id)
  */
-app.post('/config', (req, res) => {
+app.post('/config', async (req, res) => {
     const { display_name, join_url, meeting_id, meeting_password } = req.body; // get req body params
     if (!display_name || !join_url) {
         return res.status(400).json({ error: "Missing critical parameters for creating bot instance" });
@@ -47,6 +51,14 @@ app.post('/config', (req, res) => {
 
         // write the new file
         fs.writeFileSync(CONFIG_PATH, tomlify(config, { space: 2 }))
+
+        // initlize the data collector
+        await dataCollector.initialize({
+            meeting_id: meeting_id || config['join-url'],
+            meeting_password: meeting_password || '',
+            display_name: display_name
+        });
+
         //hide keys that get returned
         delete config['client-id']
         delete config['client-secret']
