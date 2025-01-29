@@ -5,6 +5,8 @@ services:
     environment:
       - display-name=${display-name}
       - join-url=${join-url}
+      - WS_HOST=0.0.0.0
+      - WS_PORT=5001
     volumes:
       - .:/tmp/meeting-sdk-linux-sample
     ports:
