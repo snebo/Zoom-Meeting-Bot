@@ -125,6 +125,19 @@ class Zoom : public Singleton<Zoom>
                 { // Start from 0
                     unsigned int participantId = participantsList->GetItem(i);
                     std::cout << "Participant ID: " << participantId << std::endl;
+
+                    // get user info by user id
+                    IUserInfo *userInfo = m_participantsCtl->GetUserByUserID(participantId);
+                    if (userInfo)
+                    {
+                        // get the user name
+                        std::string username = userInfo->GetUserName();
+                        std::cout << "Participant name: " << username << std::endl;
+                    }
+                    else
+                    {
+                        std::cerr << 'failed to get user info for participant' << participantId << std::endl;
+                    }
                 }
             }
             else
