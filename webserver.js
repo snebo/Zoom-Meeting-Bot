@@ -4,6 +4,7 @@ const express = require('express')
 const tomlify = require('tomlify'); // converting json to toml
 const toml = require('toml'); // for reading a toml file
 const { exec } = require('child_process'); // starting a child process -docker-
+const { spawn } = require('child_process') // stream docker log to console
 const WebSocket = require('ws')
 const ZoomDataCollector = require('./src/js/zoom-data-collector');
 
@@ -67,12 +68,12 @@ class ZoomBotManager {
             // write the new file
             fs.writeFileSync(CONFIG_PATH, tomlify(config, { space: 2 }))
 
-            // Create a new data collector for this meeting
-            const collector = await this.createDataCollector(join_url || meeting_id);
-            this.activeCollectors.set(join_url || meeting_id, collector);
-
             // Start the Docker container with the new config
-            await this.restartContainer();
+            const containerName = await this.restartContainer();
+
+            // Create a new data collector for this meeting
+            const collector = await this.createDataCollector(join_url || meeting_id, containerName);
+            this.activeCollectors.set(join_url || meeting_id, collector);
 
             res.json({
                 message: "Bot configured and data collection started",
@@ -84,9 +85,10 @@ class ZoomBotManager {
             res.status(500).json({ error: error.message });
         }
     }
-    async createDataCollector(meetingId) {
+    async createDataCollector(meetingId, containerName,) {
         return {
             meetingId,
+            containerName,
             status: 'active',
             startTime: new Date(),
             data: {
@@ -149,6 +151,7 @@ class ZoomBotManager {
                 // Create meeting summary
                 return {
                     meetingId,
+                    collectorName: collector.containerName,
                     status: collector.status,
                     startTime: collector.startTime,
                     durationMinutes: durationInMinutes,
@@ -315,43 +318,126 @@ class ZoomBotManager {
     }
     async restartContainer() {
         console.log("Rebuilding and restarting container ...");
-
         return new Promise((resolve, reject) => {
-            exec("docker compose up -d", (error, stdout, stderr) => {
-                if (error) {
-                    console.error("Container restart error:", stderr);
-                    return reject(new Error(`Failed to start container: ${stderr}`));
+            const dockerUp = spawn("docker", ["compose", "up", "-d"]);
+
+            // Set to keep track of logged messages
+            const loggedMessages = new Set();
+
+            // Stream the output of the docker compose up command
+            dockerUp.stdout.on('data', (data) => {
+                const message = data.toString().trim();
+                console.log(`docker compose up: ${message}`);
+            });
+
+            dockerUp.stderr.on('data', (data) => {
+                const message = data.toString().trim();
+                // Log only if it's an actual error
+                if (message.includes("error") || message.includes("failed")) {
+                    console.error(`docker compose up error: ${message}`);
+                }
+            });
+
+            dockerUp.on('close', (code) => {
+                if (code !== 0) {
+                    return reject(new Error(`Failed to start container with code: ${code}`));
                 }
 
                 console.log("Container restarted successfully");
 
                 // Check if container is running
-                exec("docker ps --format '{{.Names}}: {{.Status}}'", (err, psStdout, psStderr) => {
-                    if (err) {
-                        console.error("Error checking running containers:", psStderr);
-                        return reject(new Error(`Error checking running containers: ${psStderr}`));
+                const dockerPs = spawn("docker", ["ps", "--format", "{{.Names}}"]);
+
+                let containerName = '';
+
+                dockerPs.stdout.on('data', (psData) => {
+                    containerName = psData.toString().trim(); // Capture the container name
+                    console.log("Running containers:\n", containerName);
+                });
+
+                dockerPs.stderr.on('data', (psError) => {
+                    const message = psError.toString().trim();
+                    // Log only if it's an actual error
+                    if (message.includes("error") || message.includes("failed")) {
+                        console.error("Error checking running containers:", message);
+                    }
+                });
+
+                dockerPs.on('close', (psCode) => {
+                    if (psCode !== 0) {
+                        return reject(new Error(`Error checking running containers with code: ${psCode}`));
                     }
 
-                    console.log("Running containers:\n", psStdout);
-
                     // Check logs for errors
-                    exec("docker compose logs --tail=20", (logErr, logStdout, logStderr) => {
-                        if (logErr) {
-                            console.error("Error fetching logs:", logStderr);
-                            return reject(new Error(`Error fetching logs: ${logStderr}`));
+                    const dockerLogs = spawn("docker", ["compose", "logs", "--tail=20"]);
+
+                    dockerLogs.stdout.on('data', (logData) => {
+                        const logMessage = logData.toString().trim();
+                        console.log("Container logs:\n", logMessage);
+
+                        // Check for specific messages
+                        if (logMessage.includes("⏳ Writing 640b to out/meeting-audio.pcm at 32000Hz")) {
+                            if (!loggedMessages.has(logMessage)) {
+                                console.log("Detected message: Writing 640b to out/meeting-audio.pcm at 32000Hz");
+                                loggedMessages.add(logMessage);
+                            }
                         }
 
-                        if (logStdout.includes("ERROR") || logStdout.includes("failed")) {
-                            console.error("Detected errors in container logs:", logStdout);
+                        if (logMessage.includes("✅ meeting ended")) {
+                            console.log("Meeting ended detected. Stopping the container...");
+                            const dockerStop = spawn("docker", ["compose", "down"]);
+                            dockerStop.stdout.on('data', (stopData) => {
+                                console.log(`docker compose down: ${stopData}`);
+                            });
+
+                            dockerStop.stderr.on('data', (stopError) => {
+                                const message = stopError.toString().trim();
+                                // Log only if it's an actual error
+                                if (message.includes("error") || message.includes("failed")) {
+                                    console.error(`docker compose down error: ${message}`);
+                                }
+                            });
+
+                            dockerStop.on('close', (stopCode) => {
+                                if (stopCode !== 0) {
+                                    console.error(`Failed to stop container with code: ${stopCode}`);
+                                } else {
+                                    // Remove the object that matches the containerName from this.activeCollectors
+                                    if (this.activeCollectors.has(containerName)) {
+                                        this.activeCollectors.delete(containerName);
+                                        console.log(`Removed collector for container: ${containerName}`);
+                                    }
+                                    console.log("Container stopped successfully.");
+                                }
+                            });
+                        }
+
+                        if (logMessage.includes("ERROR") || logMessage.includes("failed")) {
+                            console.error("Detected errors in container logs:", logMessage);
                             return reject(new Error("Container started but encountered errors."));
                         }
+                    });
 
-                        resolve("Container started successfully with no detected errors.");
+                    dockerLogs.stderr.on('data', (logError) => {
+                        const message = logError.toString().trim();
+                        // Log only if it's an actual error
+                        if (message.includes("error") || message.includes("failed")) {
+                            console.error("Error fetching logs:", message);
+                        }
+                    });
+
+                    dockerLogs.on(' close', (logCode) => {
+                        if (logCode !== 0) {
+                            return reject(new Error(`Error fetching logs with code: ${logCode}`));
+                        }
+
+                        // Resolve with the container name
+                        resolve(containerName);
                     });
                 });
             });
         });
-    };
+    }
 }
 
 const botManager = new ZoomBotManager();
@@ -359,82 +445,3 @@ const PORT = 5000;
 botManager.app.listen(PORT, () => {
     console.log(`Zoom Bot Manager running at http://localhost:${PORT}`);
 });
-
-// const app = express()
-// const dataCollector = new ZoomDataCollector()
-// app.use(express.json()) // tells our server to return json
-
-// // get the current config
-// app.get('/config', (req, res) => {
-//     try {
-//         // to read the toml file and convert to json
-//         const config = fs.readFileSync(CONFIG_PATH, 'utf-8');
-//         const formatted_config = toml.parse(config)
-//         delete formatted_config['client-id']
-//         delete formatted_config['client-secret']
-//         res.json(formatted_config);
-//     } catch (err) {
-//         console.error(err);
-//         res.status(500).json({ error: "Unable to read config file" });
-//     }
-// });
-
-// // update the config
-// /** request body
-//  * @display_name the name of the bot in the meeting (*required)
-//  * @join_url zoom meeting invite link (*required)
-//  * @meeting_id zoom meeting id (*optional)
-//  * @meeting_password zoom meeting password (*optional, but required with meeting_id)
-//  */
-// app.post('/config', async (req, res) => {
-//     const { display_name, join_url, meeting_id, meeting_password } = req.body; // get req body params
-//     if (!display_name || !join_url) {
-//         return res.status(400).json({ error: "Missing critical parameters for creating bot instance" });
-//     }
-//     try {
-//         const config = toml.parse(fs.readFileSync(CONFIG_PATH, 'utf-8')); // conert config to json
-//         // set new parameters in the json
-//         if (display_name) config['display-name'] = display_name;
-//         if (join_url) config['join-url'] = join_url;
-//         if (meeting_id) config['meeting-id'] = meeting_id;
-//         if (meeting_password) config['password'] = meeting_password;
-
-//         // write the new file
-//         fs.writeFileSync(CONFIG_PATH, tomlify(config, { space: 2 }))
-
-//         // initlize the data collector
-//         await dataCollector.initialize({
-//             meeting_id: meeting_id || config['join-url'],
-//             meeting_password: meeting_password || '',
-//             display_name: display_name
-//         });
-
-//         //hide keys that get returned
-//         delete config['client-id']
-//         delete config['client-secret']
-//         res.json({ message: "Config updated", config });
-//         // update docker
-//         restartContainer();
-//     } catch (err) {
-//         console.error(err);
-//         res.status(400).json({ error: "unable to update config file" })
-//     }
-// })
-
-
-// //start the server
-// app.listen(PORT, () => {
-//     console.log(`web server running at http://localhost:${PORT}`)
-// })
-
-// //rebuild and restart docker container
-// const restartContainer = () => {
-//     console.log("Rebuilding and restarting container ...")
-//     exec('docker compose up', (err, stdout, stderr) => {
-//         if (err) {
-//             console.error(`Error restarting container: ${err}`);
-//             return;
-//         }
-//         console.log(stdout);
-//     });
-// };
