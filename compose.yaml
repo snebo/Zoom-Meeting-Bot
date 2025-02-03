@@ -2,7 +2,9 @@ services:
   zoomsdk: &zoomsdk
     build: ./
     platform: linux/amd64
+    container_name: "zoomsdk_${INSTANCE_ID}" # Unique container name per instance
     environment:
+      - INSTANCE_ID=${INSTANCE_ID} # Pass instance ID to environment
       - display-name=${display-name}
       - join-url=${join-url}
       - WS_HOST=0.0.0.0

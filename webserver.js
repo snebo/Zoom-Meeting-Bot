@@ -321,20 +321,68 @@ class ZoomBotManager {
     }
 
     async restartContainer() {
-        console.log("Rebuilding and restarting container ...");
+        console.log("🔄 Restarting container with unique name...");
 
         return new Promise(async (resolve, reject) => {
             try {
-                await this.restartDockerContainer();
-                const containerName = await this.checkRunningContainers();
+                const instanceId = `instance_${Date.now()}`; // Unique name based on timestamp
 
-                // Start log monitoring but DON'T await it (background process)
-                this.monitorContainerLogs(containerName).catch(err => console.error("Log monitoring error:", err));
+                console.log(`🆕 Starting new container with ID: ${instanceId}`);
 
-                resolve(containerName); // Resolve immediately, allowing the application to continue
+                // Ensure old containers don't conflict
+                await this.cleanUpOldContainers();
+
+                // Set the instance name dynamically using environment variables
+                const dockerUp = spawn("docker", ["compose", "up", "-d"], {
+                    env: { ...process.env, INSTANCE_ID: instanceId }
+                });
+
+                dockerUp.stdout.on("data", (data) => console.log(`docker compose up: ${data.toString().trim()}`));
+                dockerUp.stderr.on("data", (data) => console.error(`docker compose up error: ${data.toString().trim()}`));
+
+                dockerUp.on("close", async (code) => {
+                    if (code !== 0) return reject(new Error(`Failed to start container with code: ${code}`));
+
+                    console.log(`✅ Container '${instanceId}' started successfully!`);
+
+                    // Start monitoring logs in the background
+                    this.monitorContainerLogs(instanceId).catch(err => console.error("Log monitoring error:", err));
+
+                    resolve(instanceId);
+                });
             } catch (error) {
                 reject(error);
             }
+        });
+    }
+
+    async cleanUpOldContainers() {
+        return new Promise((resolve, reject) => {
+            console.log("🧹 Cleaning up old containers...");
+            const dockerPs = spawn("docker", ["ps", "-q", "-f", "name=zoomsdk_"]);
+
+            let containerIds = [];
+
+            dockerPs.stdout.on("data", (data) => {
+                containerIds = data.toString().trim().split("\n").filter(id => id);
+            });
+
+            dockerPs.on("close", async () => {
+                if (containerIds.length === 0) return resolve(); // No old containers found
+
+                console.log(`🛑 Stopping old containers: ${containerIds.join(", ")}`);
+
+                const dockerStop = spawn("docker", ["rm", "-f", ...containerIds]);
+
+                dockerStop.stdout.on("data", (data) => console.log(`docker rm: ${data.toString().trim()}`));
+                dockerStop.stderr.on("data", (data) => console.error(`docker rm error: ${data.toString().trim()}`));
+
+                dockerStop.on("close", (code) => {
+                    if (code !== 0) return reject(new Error(`Error stopping old containers`));
+                    console.log("✅ Old containers removed successfully.");
+                    resolve();
+                });
+            });
         });
     }
     async restartDockerContainer() {
@@ -343,24 +391,23 @@ class ZoomBotManager {
 
     async checkRunningContainers() {
         return new Promise((resolve, reject) => {
-            // list of containers
-            let containerName = ''
+            let containerName = "";
+
+            console.log("Checking running containers BEFORE operation...");
             const dockerPs = spawn("docker", ["ps", "--format", "{{.Names}}"]);
+
             dockerPs.stdout.on("data", (psData) => {
                 containerName = psData.toString().trim();
-                console.log("Running containers:\n", containerName);
+                console.log("Running containers:\n", containerName || "None");
             });
-            // log errors
-            dockerPs.stderr.on('data', (psErro) => {
-                this.logError(psErro, "Error checking running containers")
-            })
-            dockerPs.on('close', (psCode) => {
-                if (psCode !== 0) {
-                    return reject(new Error(`Failed to check running containers with code: ${psCode}`));
-                }
-                resolve(containerName)
-            })
-        })
+
+            dockerPs.stderr.on("data", (psError) => this.logError(psError, "Error checking running containers"));
+
+            dockerPs.on("close", (psCode) => {
+                if (psCode !== 0) return reject(new Error(`Error checking running containers with code: ${psCode}`));
+                resolve(containerName);
+            });
+        });
     }
     async monitorContainerLogs(containerName) {
         return new Promise((resolve, reject) => {
@@ -409,23 +456,31 @@ class ZoomBotManager {
 
     async stopDockerContainer(containerName) {
         return new Promise((resolve, reject) => {
+            console.log(`Stopping container: ${containerName}...`);
             const dockerStop = spawn("docker", ["compose", "down"]);
 
-            dockerStop.stdout.on("data", (stopData) => console.log(`docker compose down: ${stopData}`));
+            dockerStop.stdout.on("data", (stopData) => console.log(`docker compose down: ${stopData.toString().trim()}`));
+
             dockerStop.stderr.on("data", (stopError) => this.logError(stopError, "docker compose down error"));
 
-            dockerStop.on("close", (stopCode) => {
+            dockerStop.on("close", async (stopCode) => {
                 if (stopCode !== 0) {
                     console.error(`Failed to stop container with code: ${stopCode}`);
                     return reject(new Error(`Failed to stop container with code: ${stopCode}`));
                 }
 
-                if (this.activeCollectors.has(containerName)) {
-                    this.activeCollectors.delete(containerName);
-                    console.log(`Removed collector for container: ${containerName}`);
-                }
-                console.log("Container stopped successfully.");
-                resolve();
+                console.log("Container stop confirmed. Checking if it fully stopped...");
+
+                setTimeout(async () => {
+                    const runningContainers = await this.checkRunningContainers();
+                    if (runningContainers.includes(containerName)) {
+                        console.warn(`WARNING: ${containerName} is still running after stopping. Retrying...`);
+                        return this.stopDockerContainer(containerName);
+                    }
+                    // remove from active containers
+                    this.deleteCollector(containerName)
+                    resolve();
+                }, 2000); // Give Docker time to process stop request
             });
         });
     }
@@ -457,6 +512,17 @@ class ZoomBotManager {
         console.log(`Saving participant: ID = ${participantId}, Name = ${participantName}`);
         if (!this.meetingInfo[containerName]) this.meetingInfo[containerName] = { participants: {} };
         this.meetingInfo[containerName].participants[participantId] = participantName;
+    }
+
+    deleteCollector(containerName) {
+        for (const [key, collector] of this.activeCollectors.entries()) {
+            if (collector.containerName === containerName) {
+                this.activeCollectors.delete(key);
+                console.log(`Deleted collector for containerName: ${containerName}`);
+                return; // Exit after deleting the first matching entry
+            }
+        }
+        console.log(`No collector found for containerName: ${containerName}`);
     }
 }
 
