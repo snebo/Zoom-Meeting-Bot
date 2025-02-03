@@ -8,22 +8,6 @@ const WebSocket = require('ws')
 const Docker = require('dockerode');
 const docker = new Docker()
 
-async function getContainerLogs(containerName) {
-    try {
-        const container = docker.getContainer(containerName)
-        const logs = await container.logs({
-            follow: false,
-            stdout: true,
-            stderr: true
-        })
-        return logs.toString()
-    } catch (error) {
-        console.error('error fetching logs: ', error)
-        throw error;
-    }
-}
-
-
 const CONFIG_PATH = path.join(__dirname, 'config.toml') // path to config file
 const DATA_DIR = path.join(__dirname, 'meeting-data')
 
