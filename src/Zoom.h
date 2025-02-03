@@ -147,7 +147,7 @@ class Zoom : public Singleton<Zoom>
         }
         else
         {
-            std::cerr << "Failed to get participants controller." << std::endl; // Use semicolon instead of comma
+            std::cerr << "Failed to get participants controller." << std::endl;
         }
     };
 

@@ -139,28 +139,26 @@ class ZoomBotManager {
     // New function to handle getting active meetings
     async handleGetActiveMeetings(req, res) {
         try {
-            // Create a summary of all active meetings
             const activeMeetings = Array.from(this.activeCollectors.entries()).map(([meetingId, collector]) => {
-                // Calculate meeting duration
                 const duration = Date.now() - collector.startTime;
                 const durationInMinutes = Math.floor(duration / (1000 * 60));
 
-                // Get participant statistics
-                const activeParticipants = Array.from(collector.data.participants.values())
-                    .filter(p => !p.leaveTime).length;
+                // 🏷 Ensure meeting info exists before accessing participants
+                const meetingData = this.meetingInfo[`zoomsdk_${collector.containerName}`] || { participants: {} };
 
-                // Create meeting summary
-                console.log(this.meetingInfo)
+                console.log("📡 Meeting Info:", this.meetingInfo); // Debugging
+                console.log("👥 Participants in Meeting:", meetingData.participants);
+
                 return {
                     meetingId,
                     collectorName: collector.containerName,
-                    participantInfo: this.meetingInfo[collector.containerName],
+                    participantInfo: meetingData.participants, //Prevents undefined errors
                     status: collector.status,
                     startTime: collector.startTime,
                     durationMinutes: durationInMinutes,
                     metrics: {
                         totalParticipants: collector.metrics.participantCount,
-                        activeParticipants,
+                        activeParticipants: Array.from(collector.data.participants.values()).filter(p => !p.leaveTime).length,
                         totalCaptions: collector.metrics.captionCount,
                         totalEvents: collector.metrics.eventCount
                     },
@@ -410,49 +408,55 @@ class ZoomBotManager {
         });
     }
     async monitorContainerLogs(containerName) {
-        return new Promise((resolve, reject) => {
-            const loggedMessages = new Set();
-            const dockerLogs = spawn("docker", ["compose", "logs", "-f"])
+        console.log(`📡 Streaming logs for container: ${containerName}`);
 
-            dockerLogs.stdout.on("data", (logData) => {
-                const logMessage = logData.toString().trim();
-                // console.log("Container logs:\n", logMessage);
+        const dockerLogs = spawn("docker", ["compose", "logs", "-f"]);
 
-                if (logMessage.includes("⏳ Writing 640b to out/meeting-audio.pcm at 32000Hz")) {
-                    if (!loggedMessages.has(logMessage)) {
-                        // console.log("Detected message: Writing 640b to out/meeting-audio.pcm at 32000Hz");
-                        // loggedMessages.add(logMessage);
-                    }
+        let pendingParticipant = {}; // Store ID before its name appears
+
+        dockerLogs.stdout.on("data", (logData) => {
+            const logLines = logData.toString().trim().split("\n"); // Split logs into multiple lines
+            logLines.forEach((logMessage) => {
+                if (!logMessage.includes("| ⏳")) {
+                    console.log(logMessage); // ✅ Show logs in terminal
                 }
 
-                if (logMessage.includes("✅ meeting ended")) {
-                    console.log("Meeting ended detected. Stopping the container...");
-                    this.stopDockerContainer(containerName);
-                }
+                // 🏷 Extract container name
+                const containerMatch = logMessage.match(/^(\S+)\s+\|/);
+                const detectedContainerName = containerMatch ? containerMatch[1].trim() : containerName;
 
+                // 🏷 Capture participant ID first, but don’t save yet
                 const participantIdMatch = logMessage.match(/Participant ID: (\d+)/);
+                if (participantIdMatch) {
+                    pendingParticipant[detectedContainerName] = {
+                        id: participantIdMatch[1],
+                        name: null // Name will be assigned when found
+                    };
+                    return; // Wait for name to appear
+                }
+
+                // 🏷 If a name appears, pair it with the last ID & save
                 const participantNameMatch = logMessage.match(/Participant name: (.+)/);
-                if (participantIdMatch && participantNameMatch) {
-                    const participantId = participantIdMatch[1];
+                if (participantNameMatch && pendingParticipant[detectedContainerName]?.id) {
                     const participantName = participantNameMatch[1];
-                    console.log("Saving participant data...");
-                    this.saveParticipantData(containerName, participantId, participantName);
+
+                    console.log(`📌 Saving participant - ID: ${pendingParticipant[detectedContainerName].id}, Name: ${participantName} (Container: ${detectedContainerName})`);
+                    this.saveParticipantData(detectedContainerName, pendingParticipant[detectedContainerName].id, participantName);
+
+                    delete pendingParticipant[detectedContainerName]; // Clear stored ID after saving
                 }
 
-                if (logMessage.includes("ERROR") || logMessage.includes("failed")) {
-                    console.error("Detected errors in container logs:", logMessage);
-                    reject(new Error("Container started but encountered errors."));
+                // 🛑 Stop container if meeting ends
+                if (logMessage.includes("✅ meeting ended")) {
+                    console.log(`🔴 Meeting ended detected for ${detectedContainerName}. Stopping container...`);
+                    this.stopDockerContainer(detectedContainerName);
                 }
             });
+        });
 
-            dockerLogs.stderr.on("data", (logError) => this.logError(logError, "Error fetching logs"));
-
-            dockerLogs.on("close", (logCode) => {
-                if (logCode !== 0) reject(new Error(`Error fetching logs with code: ${logCode}`));
-                resolve();
-            });
-        })
+        dockerLogs.stderr.on("data", (logError) => this.logError(logError, "Error fetching logs"));
     }
+
 
     async stopDockerContainer(containerName) {
         return new Promise((resolve, reject) => {
@@ -509,9 +513,21 @@ class ZoomBotManager {
 
     // Function to save participant data
     async saveParticipantData(containerName, participantId, participantName) {
-        console.log(`Saving participant: ID = ${participantId}, Name = ${participantName}`);
-        if (!this.meetingInfo[containerName]) this.meetingInfo[containerName] = { participants: {} };
-        this.meetingInfo[containerName].participants[participantId] = participantName;
+        console.log(`📌 Saving participant: ID=${participantId}, Name=${participantName} (Container: ${containerName})`);
+
+        if (!this.meetingInfo[containerName]) {
+            this.meetingInfo[containerName] = { participants: {} };
+        }
+
+        if (!this.meetingInfo[containerName].participants[participantId]) {
+            this.meetingInfo[containerName].participants[participantId] = {
+                name: participantName,
+                joinedAt: new Date().toISOString() // Track when they joined
+            };
+            console.log(`✅ New participant saved: ${participantName} at ${this.meetingInfo[containerName].participants[participantId].joinedAt}`);
+        } else {
+            console.log(`⚠️ Participant ${participantName} (ID: ${participantId}) already exists. Keeping original entry.`);
+        }
     }
 
     deleteCollector(containerName) {
