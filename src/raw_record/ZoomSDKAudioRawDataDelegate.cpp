@@ -60,7 +60,7 @@ void ZoomSDKAudioRawDataDelegate::writeToFile(const string &path, AudioRawData *
 	file.flush();
 
     stringstream ss;
-    ss << "Writing " << data->GetBufferLen() << "b to " << path << " at " << data->GetSampleRate() << "Hz";
+    // ss << "Writing " << data->GetBufferLen() << "b to " << path << " at " << data->GetSampleRate() << "Hz";
 
     Log::info(ss.str());
 }
