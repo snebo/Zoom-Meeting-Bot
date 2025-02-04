@@ -64,6 +64,7 @@ class ZoomBotManager {
             if (join_url) config['join-url'] = join_url;
             if (meeting_id) config['meeting-id'] = meeting_id;
             if (meeting_password) config['password'] = meeting_password;
+            config.RawAudio['file'] = `${display_name}_${new Date()}_audio_rec.pcm`
 
             // write the new file
             fs.writeFileSync(CONFIG_PATH, tomlify(config, { space: 2 }))
@@ -532,7 +533,8 @@ class ZoomBotManager {
 
     deleteCollector(containerName) {
         for (const [key, collector] of this.activeCollectors.entries()) {
-            if (collector.containerName === containerName) {
+            console.log(`Checking ${collector.containerName} === ${containerName}`);
+            if (`zoomsdk_${collector.containerName}` === containerName) {
                 this.activeCollectors.delete(key);
                 console.log(`Deleted collector for containerName: ${containerName}`);
                 return; // Exit after deleting the first matching entry
