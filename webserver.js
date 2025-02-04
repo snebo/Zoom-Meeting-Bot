@@ -10,6 +10,8 @@ const docker = new Docker()
 
 const CONFIG_PATH = path.join(__dirname, 'config.toml') // path to config file
 const DATA_DIR = path.join(__dirname, 'meeting-data')
+const AUDIO_OUTPUT_PATH = path.join(__dirname, "out", "build")
+console.log(AUDIO_OUTPUT_PATH)
 
 class ZoomBotManager {
     constructor() {
@@ -185,6 +187,7 @@ class ZoomBotManager {
                 details: error.message
             });
         }
+        deleteOldFiles(AUDIO_OUTPUT_PATH);
     }
     async processIncomingData(collector, data) {
         switch (data.type) {
@@ -542,6 +545,40 @@ class ZoomBotManager {
         }
         console.log(`No collector found for containerName: ${containerName}`);
     }
+}
+
+function deleteOldFiles(folderPath) {
+    const now = new Date();
+    const threeDaysAgo = new Date(now.setDate(now.getDate() - 3));
+
+    fs.readdir(folderPath, (err, files) => {
+        if (err) {
+            console.error("Error reading directory:", err);
+            return;
+        }
+
+        files.forEach((file) => {
+            const match = file.match(
+                /(\w+)-Bot_(\w{3}) (\w{3}) (\d{2}) (\d{4}) (\d{2}:\d{2}:\d{2}) GMT/
+            );
+
+            if (match) {
+                const fileDateStr = `${match[3]} ${match[4]} ${match[5]} ${match[6]} GMT+0000`;
+                const fileDate = new Date(fileDateStr);
+
+                if (fileDate < threeDaysAgo) {
+                    const filePath = path.join(folderPath, file);
+                    fs.unlink(filePath, (err) => {
+                        if (err) {
+                            console.error("Error deleting file:", filePath, err);
+                        } else {
+                            console.log("Deleted:", filePath);
+                        }
+                    });
+                }
+            }
+        });
+    });
 }
 
 const botManager = new ZoomBotManager();
