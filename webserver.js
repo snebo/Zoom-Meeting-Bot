@@ -7,6 +7,7 @@ const { spawn } = require('child_process') // stream docker log to console
 const WebSocket = require('ws')
 const Docker = require('dockerode');
 const docker = new Docker()
+const { getFile, audioFilePath, convertPcmToWav, transcribeAudio } = require('./audio-handler')
 
 const CONFIG_PATH = path.join(__dirname, 'config.toml') // path to config file
 const DATA_DIR = path.join(__dirname, 'meeting-data')
@@ -15,19 +16,21 @@ console.log(AUDIO_OUTPUT_PATH)
 
 class ZoomBotManager {
     constructor() {
+        this.meetingId;
         this.app = express();
         this.wsServer = null;
         this.activeCollectors = new Map();
         this.meetingInfo = {};
         this.setupExpress();
         this.setupWebSocket();
+        this.audioContainer = '' // store the audio file name
     }
     setupExpress() {
         this.app.use(express.json());
 
         // change config file for each instance
         this.app.get('/config', this.handleGetConfig.bind(this));
-        this.app.post('/config', this.handlePostConfig.bind(this));
+        this.app.post('/join-meeting', this.handlePostConfig.bind(this));
 
         // meeting informationn endpoints
         this.app.get('/meeting/:meetingId/data', this.handleGetMeetingData.bind(this));
@@ -68,10 +71,13 @@ class ZoomBotManager {
             if (meeting_password) config['password'] = meeting_password;
             config.RawAudio['file'] = `${display_name}_${new Date()}_audio_rec.pcm`
 
+            // save the audio file name
+            this.audioContainer = config.RawAudio['file']
             // write the new file
             fs.writeFileSync(CONFIG_PATH, tomlify(config, { space: 2 }))
 
             // Start the Docker container with the new config
+            this.meetingId = join_url || meeting_id
             const containerName = await this.restartContainer();
 
             // Create a new data collector for this meeting
@@ -81,7 +87,8 @@ class ZoomBotManager {
             res.json({
                 message: "Bot configured and data collection started",
                 meetingId: meeting_id || join_url,
-                collectorStatus: collector.status
+                collectorStatus: collector.status,
+                captions: collector.captions
             });
         } catch (error) {
             console.error('Configuration error:', error);
@@ -95,11 +102,6 @@ class ZoomBotManager {
             meetingParticipants: this.meetingInfo[containerName],
             status: 'active',
             startTime: new Date(),
-            data: {
-                participants: new Map(),
-                captions: [],
-                events: []
-            },
             metrics: {
                 participantCount: 0,
                 captionCount: 0,
@@ -147,27 +149,24 @@ class ZoomBotManager {
                 const durationInMinutes = Math.floor(duration / (1000 * 60));
 
                 // 🏷 Ensure meeting info exists before accessing participants
-                const meetingData = this.meetingInfo[`zoomsdk_${collector.containerName}`] || { participants: {} };
+                const meetingData = this.meetingInfo[`zoomsdk_${collector.containerName}`] || { participants: {}, captions: [] };
 
                 console.log("📡 Meeting Info:", this.meetingInfo); // Debugging
                 console.log("👥 Participants in Meeting:", meetingData.participants);
+                console.log("🏷 Captions in Meeting:", meetingData.captions);
 
                 return {
                     meetingId,
                     collectorName: collector.containerName,
                     participantInfo: meetingData.participants, //Prevents undefined errors
+                    captions: meetingData.captions,
                     status: collector.status,
                     startTime: collector.startTime,
                     durationMinutes: durationInMinutes,
                     metrics: {
-                        totalParticipants: collector.metrics.participantCount,
-                        activeParticipants: Array.from(collector.data.participants.values()).filter(p => !p.leaveTime).length,
-                        totalCaptions: collector.metrics.captionCount,
+                        totalParticipants: meetingData.participants.length,
                         totalEvents: collector.metrics.eventCount
                     },
-                    lastUpdated: collector.data.events.length > 0
-                        ? collector.data.events[collector.data.events.length - 1].timestamp
-                        : collector.startTime
                 };
             });
 
@@ -420,7 +419,7 @@ class ZoomBotManager {
 
         dockerLogs.stdout.on("data", (logData) => {
             const logLines = logData.toString().trim().split("\n"); // Split logs into multiple lines
-            logLines.forEach((logMessage) => {
+            logLines.forEach(async (logMessage) => {
                 if (!logMessage.includes("| ⏳")) {
                     console.log(logMessage); // ✅ Show logs in terminal
                 }
@@ -454,6 +453,16 @@ class ZoomBotManager {
                 if (logMessage.includes("✅ meeting ended")) {
                     console.log(`🔴 Meeting ended detected for ${detectedContainerName}. Stopping container...`);
                     this.stopDockerContainer(detectedContainerName);
+
+                    // get the audio file
+                    const audiofile = await getFile(audioFilePath, this.audioContainer)
+                    // start the conversion of the audio file
+                    const audiofile2 = audiofile.replace(/\.pcm$/, '')
+                    await convertPcmToWav(audiofile, audiofile2)
+                    // start the transcription
+                    const transcript = await transcribeAudio(audiofile2 + '_0.wav')
+                    this.saveCaptionData(detectedContainerName, transcript)
+
                 }
             });
         });
@@ -485,8 +494,20 @@ class ZoomBotManager {
                         console.warn(`WARNING: ${containerName} is still running after stopping. Retrying...`);
                         return this.stopDockerContainer(containerName);
                     }
+                    // rather than removing, wanna change the status to closed
+                    const meetingId = this.meetingId;
+
+                    // Check if the meeting exists in activeCollectors
+                    if (this.activeCollectors.has(meetingId)) {
+                        const collector = this.activeCollectors.get(meetingId);
+
+                        // Change the status
+                        collector.status = "ended";
+                        console.log(`✅ Updated status of meeting ${meetingId} to:`, collector.status);
+                    }
+
                     // remove from active containers
-                    this.deleteCollector(containerName)
+                    // this.deleteCollector(containerName)
                     resolve();
                 }, 2000); // Give Docker time to process stop request
             });
@@ -532,6 +553,14 @@ class ZoomBotManager {
         } else {
             console.log(`⚠️ Participant ${participantName} (ID: ${participantId}) already exists. Keeping original entry.`);
         }
+    }
+    saveCaptionData(containerName, transcript) {
+        console.log('saving transcript')
+        if (!this.meetingInfo[containerName].captions) {
+            this.meetingInfo[containerName].captions = [];
+        }
+        this.meetingInfo[containerName].captions.push(transcript);
+        console.log(`✅ New caption saved: ${transcript}`);
     }
 
     deleteCollector(containerName) {
