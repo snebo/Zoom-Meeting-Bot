@@ -109,6 +109,8 @@ class ZoomBotManager {
             }
         };
     }
+
+    // optional || not used yet
     handleWebSocketConnection(ws) {
         ws.on('message', async (message) => {
             try {
@@ -123,6 +125,8 @@ class ZoomBotManager {
             }
         })
     }
+
+    // optional
     async handleGetMeetingData(req, res) {
         const { meetingId } = req.params;
         const collector = this.activeCollectors.get(meetingId);
@@ -220,6 +224,7 @@ class ZoomBotManager {
 
         collector.metrics.participantCount = participants.size;
     }
+    // deprecated
     updateCaptionData(collector, data) {
         const { timestamp, speakerId, content, language } = data;
 
@@ -246,7 +251,7 @@ class ZoomBotManager {
         }
     }
 
-    // New function to handle event updates
+    // optional
     updateEventData(collector, data) {
         const { timestamp, eventType, details, participantId } = data;
 
@@ -280,7 +285,7 @@ class ZoomBotManager {
             collector.data.events = collector.data.events.slice(-MAX_EVENTS_IN_MEMORY);
         }
     }
-
+    //optional
     async saveDataToStorage(collector) {
         const meetingPath = path.join(DATA_DIR, collector.meetingId);
 
