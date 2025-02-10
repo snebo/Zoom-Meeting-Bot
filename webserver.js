@@ -28,13 +28,26 @@ class ZoomBotManager {
     setupExpress() {
         this.app.use(express.json());
 
+        // Enable CORS for all origins
+        this.app.use((req, res, next) => {
+            res.header("Access-Control-Allow-Origin", "*"); // Allow all origins
+            res.header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS"); // Allow specific methods
+            res.header("Access-Control-Allow-Headers", "Origin, X-Requested-With, Content-Type, Accept, ngrok-skip-browser-warning"); // Allow specific headers including ngrok-skip-browser-warning
+
+            // Handle preflight requests (OPTIONS) || this is required for ngrok
+            if (req.method === 'OPTIONS') {
+                return res.status(200).end();
+            }
+            next();
+        });
+
         // change config file for each instance
         this.app.get('/config', this.handleGetConfig.bind(this));
         this.app.post('/join-meeting', this.handlePostConfig.bind(this));
 
         // meeting informationn endpoints
         this.app.get('/meeting/:meetingId/data', this.handleGetMeetingData.bind(this));
-        this.app.get('/meetings/active', this.handleGetActiveMeetings.bind(this));
+        this.app.get('/meetings', this.handleGetActiveMeetings.bind(this));
     }
     setupWebSocket() {
         // WebSocket server to receive data from the bot
@@ -85,7 +98,9 @@ class ZoomBotManager {
             this.activeCollectors.set(join_url || meeting_id, collector);
 
             res.json({
+                ok: true,
                 message: "Bot configured and data collection started",
+                containerName: containerName,
                 meetingId: meeting_id || join_url,
                 collectorStatus: collector.status,
                 captions: collector.captions
@@ -465,9 +480,12 @@ class ZoomBotManager {
                     const audiofile2 = audiofile.replace(/\.pcm$/, '')
                     await convertPcmToWav(audiofile, audiofile2)
                     // start the transcription
-                    const transcript = await transcribeAudio(audiofile2 + '_0.wav')
-                    this.saveCaptionData(detectedContainerName, transcript)
 
+                    // check if the file exists
+                    if (fs.existsSync(audiofile2 + '_0.wav')) {
+                        const transcript = await transcribeAudio(audiofile2 + '_0.wav')
+                        this.saveCaptionData(detectedContainerName, transcript)
+                    }
                 }
             });
         });

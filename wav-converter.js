@@ -1,4 +1,5 @@
 const fs = require('fs').promises;
+const basic_fs = require('fs')
 
 class WavConverter {
     constructor(options = {}) {
@@ -13,6 +14,9 @@ class WavConverter {
     async splitAndConvertPCM(inputPath, outputPrefix, chunkSizeInSeconds = 10) {
         try {
             // Read the PCM file
+            if (!basic_fs.existsSync(inputPath)) {
+                return 0;
+            }
             const pcmData = await fs.readFile(inputPath);
 
             // Calculate chunk size in bytes based on input sample rate
