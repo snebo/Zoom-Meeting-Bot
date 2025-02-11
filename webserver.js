@@ -178,7 +178,7 @@ class ZoomBotManager {
                     meetingId,
                     collectorName: collector.containerName,
                     participantInfo: meetingData.participants, //Prevents undefined errors
-                    captions: meetingData.captions,
+                    captions: meetingData.captions || [],
                     status: collector.status,
                     startTime: collector.startTime,
                     durationMinutes: durationInMinutes,
