@@ -1,4 +1,5 @@
 const fs = require('fs');
+require('dotenv').config();
 const path = require('path')
 const express = require('express')
 const tomlify = require('tomlify'); // converting json to toml
@@ -7,7 +8,8 @@ const { spawn } = require('child_process') // stream docker log to console
 const WebSocket = require('ws')
 const { getFile, audioFilePath, convertPcmToWav, transcribeAudio } = require('./audio-handler')
 const rateLimit = require('express-rate-limit');
-const RedisStore = require('rate-limit-redis')
+const RedisStore = require('rate-limit-redis');
+// const { EncryptionManager } = require('./encryption-manager');
 
 const CONFIG_PATH = path.join(__dirname, 'config.toml') // path to config file
 const DATA_DIR = path.join(__dirname, 'meeting-data')
@@ -32,6 +34,7 @@ class ZoomBotManager {
         this.setupExpress();
         this.setupWebSocket();
         this.audioContainer = '' // store the audio file name
+        // this.encryptionManager = new EncryptionManager(process.env.ENCRYPTION_KEY); // if we ever do decide to encrypt our server responses
     }
     setupExpress() {
         this.app.use(express.json());
@@ -495,7 +498,7 @@ class ZoomBotManager {
 
 function deleteOldFiles(folderPath) {
     const now = new Date();
-    const threeDaysAgo = new Date(now.setDate(now.getDate() - 3));
+    const threeDaysAgo = new Date(now.getTime() - 3 * 24 * 60 * 60 * 1000);
 
     fs.readdir(folderPath, (err, files) => {
         if (err) {
@@ -509,7 +512,7 @@ function deleteOldFiles(folderPath) {
             );
 
             if (match) {
-                const fileDateStr = `${match[3]} ${match[4]} ${match[5]} ${match[6]} GMT+0000`;
+                const fileDateStr = `${match[3]} ${match[4]} ${match[5]} ${match[6]} GMT`;
                 const fileDate = new Date(fileDateStr);
 
                 if (fileDate < threeDaysAgo) {
