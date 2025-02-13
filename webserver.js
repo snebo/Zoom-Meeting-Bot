@@ -97,9 +97,9 @@ class ZoomBotManager {
             return res.status(400).json({ error: "Missing critical parameters for creating bot instance" });
         }
         try {
-            const config = toml.parse(fs.readFileSync(CONFIG_PATH, 'utf-8'));
-            console.log("Current config before modification:", config);
-
+            const config = toml.parse(fs.readFileSync(CONFIG_PATH, 'utf-8')); // conert config to json
+            // set new parameters in the 
+            console.log(config)
             if (display_name) config['display-name'] = display_name;
             if (join_url) config['join-url'] = join_url;
             if (meeting_id) config['meeting-id'] = meeting_id;
@@ -118,7 +118,6 @@ class ZoomBotManager {
             // Create a new data collector for this meeting
             const collector = await this.createDataCollector(join_url || meeting_id, containerName);
             this.activeCollectors.set(join_url || meeting_id, collector);
-            console.log("Collector created successfully");
 
             console.log("bot started")
 
