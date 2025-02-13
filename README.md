@@ -2,7 +2,7 @@
 
 ## Overview
 
-This guide walks you through setting up, running, and testing the Zoom Bot on a **Linux-based server** (Ubuntu 22.04 recommended). The bot is containerized using Docker and managed via a Node.js web server.
+The Zoom Meeting Assistant Bot is an automated solution that handles Zoom meeting participation, recording, and transcription. Built on the Zoom Meeting SDK, it operates in a headless environment, making it perfect for automated meeting management and documentation.
 
 ---
 
@@ -11,10 +11,124 @@ This guide walks you through setting up, running, and testing the Zoom Bot on a 
 Ensure the following dependencies are installed on your system:
 
 - **Docker** (to containerize and run the Zoom bot)
-- **Docker Compose** (to manage containerized services)
 - **Node.js & npm** (to run the web server)
 - **Git** (to clone the repository)
 - **cURL** (for testing API endpoints)
+- **linux/wsl** (for running the Zoom bot)
+
+---
+
+## Key Features
+
+- **Automated Meeting Management**
+
+  - Join meetings automatically
+  - Handle multiple concurrent sessions
+  - Support for both meeting IDs and URLs
+  - Automatic meeting cleanup
+
+- **Participant Tracking**
+
+  - Real-time participant monitoring
+  - Join/leave time tracking
+  - Participant analytics
+  - Historical attendance data
+
+- **Audio Processing**
+
+  - High-quality audio recording
+  - Real-time audio transcription
+  - Automatic file cleanup after 3 days
+  - Encrypted storage
+
+- **Scalable Architecture**
+
+  - Docker containerization
+  - Multiple concurrent meeting support
+  - Load balancing capabilities
+  - Resource optimization
+
+- **Real-time Updates**
+  - WebSocket integration
+  - Live participant updates
+  - Real-time transcription feed
+  - Status monitoring
+
+---
+
+## Technical Architecture
+
+```
+┌─────────────────┐      ┌──────────────────┐
+│   Express API   │◄────►│  Zoom SDK Bot    │
+└────────┬────────┘      └──────────┬───────┘
+         │                          │
+         │                          │
+┌────────▼────────┐      ┌─────────▼───────┐
+│  WebSocket      │      │  Docker         │
+│  Server         │      │  Container      │
+└────────┬────────┘      └─────────────────┘
+         │
+         │
+┌────────▼────────┐
+│  Meeting Data   │
+│  Storage        │
+└─────────────────┘
+```
+
+## Use Cases
+
+1. **Educational Institutions**
+
+   - Record lectures
+   - Track student attendance
+   - Generate lecture transcripts
+   - Maintain course archives
+
+2. **Business Meetings**
+
+   - Create meeting minutes
+   - Track attendance
+   - Document important discussions
+   - Archive meeting content
+
+3. **Event Management**
+   - Monitor webinar attendance
+   - Generate event transcripts
+   - Track participant engagement
+   - Create event documentation
+
+## System Requirements
+
+- Node.js v14+
+- Docker
+- Linux environment (for headless browser support)
+- Minimum 2GB RAM per instance
+- Storage for audio recordings
+
+## Project Structure
+
+```
+project/
+├── src/
+│   ├── server.js              # Main Express server
+│   ├── audio-handler.js       # Audio processing logic
+│   └── utils/
+│       ├── encryption.js      # Data encryption
+│       └── validation.js      # Input validation
+├── docker/
+│   ├── Dockerfile            # Bot container definition
+│   └── docker-compose.yml    # Service orchestration
+├── config/
+│   └── default.toml          # Default configuration
+├── docs/
+│   ├── api.md               # API documentation
+│   ├── privacy.md           # Privacy policy
+│   └── terms.md             # Terms of service
+└── tests/
+    ├── unit/
+    └── integration/
+```
 
 ---
 
@@ -143,7 +257,7 @@ docker-compose down
 node webserver.js
 ```
 
-Server runs at **http://localhost:3000**.
+Server runs at **http://localhost:5000**.
 
 ---
 
@@ -152,7 +266,7 @@ Server runs at **http://localhost:3000**.
 | **Method** | **Endpoint**                     | **Description**                    |
 | ---------- | -------------------------------- | ---------------------------------- |
 | `GET`      | `localhost:5000/config`          | Retrieve current bot configuration |
-| `POST`     | `localhost:5000/config`          | Update bot configuration           |
+| `POST`     | `localhost:5000/join-meeting`    | Update bot configuration           |
 | `GET`      | `localhost:5000/active/meetings` | Get active Zoom meetings           |
 
 ### 6.1 Test API Endpoints
@@ -166,7 +280,7 @@ curl http://localhost:5000/config
 #### Update Configuration
 
 ```bash
-curl -X POST http://localhost:5000/config -H "Content-Type: application/json" -d '{
+curl -X POST http://localhost:5000/join-meeting -H "Content-Type: application/json" -d '{
   "display_name": "Updated Bot Name",
   "join_url": "https://example.zoom.us/j/987654321"
 }'
@@ -188,22 +302,5 @@ curl http://localhost:5000/active/meetings
 | `Error: no such service zoom-bot`   | Verify service name in `docker-compose.yml`             |
 | `config.toml not found`             | Ensure the file exists in the correct directory         |
 | `port already in use`               | Stop the process using `sudo lsof -i :3000` and restart |
-
----
-
-## 8. Next Steps
-
-🎯 **Congratulations!** You now have a fully working Zoom bot controlled via a web server. Next steps:
-
-- ✅ Deploy multiple instances or migrate to Kubernetes.
-- 🚀 Optimize for large-scale deployments.
-
-📢 Encounter issues? Run:
-
-```bash
-docker logs <container_id>
-```
-
-Share errors for troubleshooting!
 
 ---
