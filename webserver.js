@@ -56,7 +56,7 @@ class ZoomBotManager {
         // More specific rate limits for sensitive endpoints
         const strictLimiter = rateLimit({
             windowMs: 60 * 60 * 1000, // 1 hour
-            max: 30
+            max: 20
         });
         this.app.use('/config', strictLimiter);
 
