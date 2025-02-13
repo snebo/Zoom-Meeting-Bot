@@ -12,7 +12,6 @@
 #include "util/Singleton.h"
 #include "util/Log.h"
 
-
 #include "zoom_sdk.h"
 #include "rawdata/zoom_rawdata_api.h"
 #include "rawdata/rawdata_renderer_interface.h"
@@ -38,7 +37,8 @@ using namespace ZOOMSDK;
 
 typedef chrono::time_point<chrono::system_clock> time_point;
 
-class Zoom : public Singleton<Zoom> {
+class Zoom : public Singleton<Zoom>
+{
 
     friend class Singleton<Zoom>;
 
@@ -49,52 +49,105 @@ class Zoom : public Singleton<Zoom> {
     time_point m_iat;
     time_point m_exp;
 
-    IMeetingService* m_meetingService;
-    ISettingService* m_settingService;
-    IAuthService* m_authService;
+    IMeetingService *m_meetingService;
+    IMeetingParticipantsController *m_participantsCtl;
+    ISettingService *m_settingService;
+    IAuthService *m_authService;
 
-    IZoomSDKRenderer* m_videoHelper;
-    ZoomSDKRendererDelegate* m_renderDelegate;
+    IZoomSDKRenderer *m_videoHelper;
+    ZoomSDKRendererDelegate *m_renderDelegate;
 
-    IZoomSDKAudioRawDataHelper* m_audioHelper;
-    ZoomSDKAudioRawDataDelegate* m_audioSource;
+    IZoomSDKAudioRawDataHelper *m_audioHelper;
+    ZoomSDKAudioRawDataDelegate *m_audioSource;
 
-    ZoomSDKVideoSource* m_videoSource;
+    ZoomSDKVideoSource *m_videoSource;
 
     SDKError createServices();
-    void generateJWT(const string& key, const string& secret);
+    void generateJWT(const string &key, const string &secret);
 
     /**
      * Callback fired when the SDK authenticates the credentials
-    */
-    function<void()> onAuth = [&]() {
+     */
+    function<void()> onAuth = [&]()
+    {
         auto e = isMeetingStart() ? start() : join();
         string action = isMeetingStart() ? "start" : "join";
-        
-        if(hasError(e, action + " a meeting")) exit(e);
+
+        if (hasError(e, action + " a meeting"))
+            exit(e);
     };
 
     /**
      * Callback fires when the bot joins the meeting
-    */
-    function<void()> onJoin = [&]() {
-        auto* reminderController = m_meetingService->GetMeetingReminderController();
+     */
+    function<void()> onJoin = [&]()
+    {
+        // Get the meeting reminder controller
+        auto *reminderController = m_meetingService->GetMeetingReminderController();
         reminderController->SetEvent(new MeetingReminderEvent());
 
-        if (m_config.useRawRecording()) {
+        // Check if raw recording is enabled in the configuration
+        if (m_config.useRawRecording())
+        {
+            // Get the meeting recording controller
             auto recordingCtrl = m_meetingService->GetMeetingRecordingController();
 
-            function<void(bool)> onRecordingPrivilegeChanged = [&](bool canRec) {
+            // Define a callback for when the recording privilege changes
+            function<void(bool)> onRecordingPrivilegeChanged = [&](bool canRec)
+            {
                 if (canRec)
-                    startRawRecording();
+                    startRawRecording(); // Start recording if permission is granted
                 else
-                    stopRawRecording();
+                    stopRawRecording(); // Stop recording if permission is revoked
             };
 
+            // Create a recording event and set the callback
             auto recordingEvent = new MeetingRecordingCtrlEvent(onRecordingPrivilegeChanged);
             recordingCtrl->SetEvent(recordingEvent);
 
+            // Start raw recording immediately
             startRawRecording();
+        }
+        // Retrieve the participants after joining the meeting
+        m_participantsCtl = m_meetingService->GetMeetingParticipantsController();
+        if (m_participantsCtl)
+        {
+            // Get a list of the participants
+            IList<unsigned int> *participantsList = m_participantsCtl->GetParticipantsList();
+            if (participantsList)
+            {
+                std::cout << "Retrieved participants list." << std::endl;
+                int count = participantsList->GetCount();
+                std::cout << "Total participants: " << count << std::endl;
+
+                // Iterate through them
+                for (int i = 0; i < count; ++i)
+                { // Start from 0
+                    unsigned int participantId = participantsList->GetItem(i);
+                    std::cout << "Participant ID: " << participantId << std::endl;
+
+                    // get user info by user id
+                    IUserInfo *userInfo = m_participantsCtl->GetUserByUserID(participantId);
+                    if (userInfo)
+                    {
+                        // get the user name
+                        std::string username = userInfo->GetUserName();
+                        std::cout << "Participant name: " << username << std::endl;
+                    }
+                    else
+                    {
+                        std::cerr << 'failed to get user info for participant' << participantId << std::endl;
+                    }
+                }
+            }
+            else
+            {
+                std::cerr << "Failed to retrieve participants list." << std::endl;
+            }
+        }
+        else
+        {
+            std::cerr << "Failed to get participants controller." << std::endl;
         }
     };
 
@@ -102,7 +155,7 @@ public:
     Zoom() {};
     SDKError init();
     SDKError auth();
-    SDKError config(int ac, char** av);
+    SDKError config(int ac, char **av);
 
     SDKError join();
     SDKError start();
@@ -115,8 +168,7 @@ public:
 
     bool isMeetingStart();
 
-    static bool hasError(SDKError e, const string& action="");
-
+    static bool hasError(SDKError e, const string &action = "");
 };
 
-#endif //MEETING_SDK_LINUX_SAMPLE_ZOOM_H
+#endif // MEETING_SDK_LINUX_SAMPLE_ZOOM_H

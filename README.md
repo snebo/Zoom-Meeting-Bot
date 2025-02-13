@@ -1,93 +1,176 @@
 # Zoom Bot - Server Setup and Deployment Guide
 
-## 1. System Requirements
+## Overview
 
-This guide assumes you are setting up the system on a **Linux-based server** (Ubuntu 22.04 recommended). The following dependencies must be installed.
-
-### 1.1 Dependencies to Install
-
-Ensure the following software is installed on your system:
-
-- **Docker** (to containerize and run the Zoom bot)
-- **Docker Compose** (to manage the containerized services)
-- **Node.js & npm** (to run the web server for managing the bot)
-- **Git** (to clone the repository)
-- **cURL** (for testing API endpoints)
+The Zoom Meeting Assistant Bot is an automated solution that handles Zoom meeting participation, recording, and transcription. Built on the Zoom Meeting SDK, it operates in a headless environment, making it perfect for automated meeting management and documentation.
 
 ---
 
-## 2. Installing Dependencies
+## 1. System Requirements
+
+Ensure the following dependencies are installed on your system:
+
+- **Docker** (to containerize and run the Zoom bot)
+- **Node.js & npm** (to run the web server)
+- **Git** (to clone the repository)
+- **cURL** (for testing API endpoints)
+- **linux/wsl** (for running the Zoom bot)
+
+---
+
+## Key Features
+
+- **Automated Meeting Management**
+
+  - Join meetings automatically
+  - Handle multiple concurrent sessions
+  - Support for both meeting IDs and URLs
+  - Automatic meeting cleanup
+
+- **Participant Tracking**
+
+  - Real-time participant monitoring
+  - Join/leave time tracking
+  - Participant analytics
+  - Historical attendance data
+
+- **Audio Processing**
+
+  - High-quality audio recording
+  - Real-time audio transcription
+  - Automatic file cleanup after 3 days
+  - Encrypted storage
+
+- **Scalable Architecture**
+
+  - Docker containerization
+  - Multiple concurrent meeting support
+  - Load balancing capabilities
+  - Resource optimization
+
+- **Real-time Updates**
+  - WebSocket integration
+  - Live participant updates
+  - Real-time transcription feed
+  - Status monitoring
+
+---
+
+## Technical Architecture
+
+```
+┌─────────────────┐      ┌──────────────────┐
+│   Express API   │◄────►│  Zoom SDK Bot    │
+└────────┬────────┘      └──────────┬───────┘
+         │                          │
+         │                          │
+┌────────▼────────┐      ┌─────────▼───────┐
+│  WebSocket      │      │  Docker         │
+│  Server         │      │  Container      │
+└────────┬────────┘      └─────────────────┘
+         │
+         │
+┌────────▼────────┐
+│  Meeting Data   │
+│  Storage        │
+└─────────────────┘
+```
+
+## Use Cases
+
+1. **Educational Institutions**
+
+   - Record lectures
+   - Track student attendance
+   - Generate lecture transcripts
+   - Maintain course archives
+
+2. **Business Meetings**
+
+   - Create meeting minutes
+   - Track attendance
+   - Document important discussions
+   - Archive meeting content
+
+3. **Event Management**
+   - Monitor webinar attendance
+   - Generate event transcripts
+   - Track participant engagement
+   - Create event documentation
+
+## System Requirements
+
+- Node.js v14+
+- Docker
+- Linux environment (for headless browser support)
+- Minimum 2GB RAM per instance
+- Storage for audio recordings
+
+## Project Structure
+
+```
+project/
+├── src/
+│   ├── server.js              # Main Express server
+│   ├── audio-handler.js       # Audio processing logic
+│   └── utils/
+│       ├── encryption.js      # Data encryption
+│       └── validation.js      # Input validation
+├── docker/
+│   ├── Dockerfile            # Bot container definition
+│   └── docker-compose.yml    # Service orchestration
+├── config/
+│   └── default.toml          # Default configuration
+├── docs/
+│   ├── api.md               # API documentation
+│   ├── privacy.md           # Privacy policy
+│   └── terms.md             # Terms of service
+└── tests/
+    ├── unit/
+    └── integration/
+```
+
+---
+
+## 2. Installation Guide
 
 ### 2.1 Install Docker
 
-1. Update the system:
-
+1. Update system packages:
    ```bash
    sudo apt update && sudo apt upgrade -y
    ```
-
-2. Install dependencies:
-
+2. Install required dependencies:
    ```bash
    sudo apt install -y ca-certificates curl gnupg
    ```
-
 3. Add Docker’s official GPG key:
-
    ```bash
    sudo install -m 0755 -d /etc/apt/keyrings
    curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo tee /etc/apt/keyrings/docker.asc > /dev/null
    sudo chmod a+r /etc/apt/keyrings/docker.asc
    ```
-
 4. Add the Docker repository:
-
    ```bash
    echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(lsb_release -cs) stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
    ```
-
 5. Install Docker:
-
    ```bash
    sudo apt update
    sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
    ```
-
-6. Verify Docker installation:
+6. Verify installation:
    ```bash
    docker --version
    ```
 
-### 2.2 Install Docker Compose
-
-If Docker Compose is missing, install it manually:
-
-1. Download Docker Compose:
-
-   ```bash
-   sudo curl -L "https://github.com/docker/compose/releases/latest/download/docker-compose-$(uname -s)-$(uname -m)" -o /usr/local/bin/docker-compose
-   ```
-
-2. Apply executable permissions:
-
-   ```bash
-   sudo chmod +x /usr/local/bin/docker-compose
-   ```
-
-3. Verify installation:
-   ```bash
-   docker-compose --version
-   ```
-
-### 2.3 Install Node.js and npm
+### 2.2 Install Node.js and npm
 
 1. Install Node.js (LTS version recommended):
-
    ```bash
    curl -fsSL https://deb.nodesource.com/setup_lts.x | sudo -E bash -
    sudo apt install -y nodejs
    ```
-
 2. Verify installation:
    ```bash
    node -v
@@ -100,16 +183,18 @@ If Docker Compose is missing, install it manually:
 
 ### 3.1 Clone the Repository
 
-If you have your bot in a GitHub repository, clone it:
-
 ```bash
 git clone https://github.com/your-repo/zoom-bot.git
 cd zoom-bot
 ```
 
-### 3.2 Project Structure
+### 3.2 Install Dependencies
 
-Ensure the project directory contains the following essential files:
+```bash
+npm install
+```
+
+### 3.3 Project Structure
 
 ```
 /zoom-bot
@@ -125,14 +210,14 @@ Ensure the project directory contains the following essential files:
 
 ## 4. Running the Zoom Bot
 
-### 4.1 Update the Configuration File
+### 4.1 Configure the Bot
 
-Edit `config.toml` to include your Zoom credentials:
+Edit `config.toml` with your Zoom credentials:
 
 ```toml
-client-id = "H0yxVSx_R5eopUR9opmZLw"
+client-id = "*****"
 display-name = "My Zoom Bot"
-client-secret = "7wmqkKZobtJnmzCLRCtVNI6yxAbto0Ru"
+client-secret = "*******"
 join-url = "https://us02web.zoom.us/j/123456789"
 meeting-id = ""
 password = ""
@@ -141,18 +226,16 @@ password = ""
 file = "meeting-audio.pcm"
 ```
 
-### 4.2 Build and Start the Docker Container
-
-Run the following command inside the project directory:
+### 4.2 Start the Docker Container
 
 ```bash
 docker-compose up --build -d
 ```
 
-- `--build`: Ensures the image is rebuilt with any changes.
-- `-d`: Runs the container in detached mode (background).
+- `--build`: Ensures the image is rebuilt with updates.
+- `-d`: Runs the container in the background.
 
-Check if the container is running:
+To check running containers:
 
 ```bash
 docker ps
@@ -168,93 +251,56 @@ docker-compose down
 
 ## 5. Running the Web Server
 
-### 5.1 Install Node.js Dependencies
-
-Inside the `zoom-bot` directory, install dependencies:
-
-```bash
-npm install
-```
-
-### 5.2 Start the Web Server
-
-Run:
+### 5.1 Start the Server
 
 ```bash
 node webserver.js
 ```
 
-The server will start on **http://localhost:3000**.
+Server runs at **http://localhost:5000**.
 
 ---
 
-## 6. Testing the Setup
+## 6. API Endpoints
 
-### 6.1 Check Running Containers
+| **Method** | **Endpoint**                     | **Description**                    |
+| ---------- | -------------------------------- | ---------------------------------- |
+| `GET`      | `localhost:5000/config`          | Retrieve current bot configuration |
+| `POST`     | `localhost:5000/join-meeting`    | Update bot configuration           |
+| `GET`      | `localhost:5000/active/meetings` | Get active Zoom meetings           |
 
-Ensure the bot is running:
+### 6.1 Test API Endpoints
+
+#### Retrieve Configuration
 
 ```bash
-docker ps
+curl http://localhost:5000/config
 ```
 
-### 6.2 Check the Web Server
-
-Run:
+#### Update Configuration
 
 ```bash
-curl http://localhost:3000/config
-```
-
-This should return the current bot configuration.
-
-### 6.3 Update the Bot Configuration
-
-Use a tool like `curl` or Postman to send a request:
-
-```bash
-curl -X POST http://localhost:3000/config -H "Content-Type: application/json" -d '{
+curl -X POST http://localhost:5000/join-meeting -H "Content-Type: application/json" -d '{
   "display_name": "Updated Bot Name",
   "join_url": "https://example.zoom.us/j/987654321"
 }'
 ```
 
-Verify the `config.toml` file is updated.
-
-### 6.4 Restart the Bot After Updating Config
-
-If configuration changes require a restart, run:
+#### Get Active Meetings
 
 ```bash
-docker-compose down && docker-compose up -d
+curl http://localhost:5000/active/meetings
 ```
 
 ---
 
 ## 7. Debugging Common Issues
 
-| **Issue**                           | **Solution**                                                         |
-| ----------------------------------- | -------------------------------------------------------------------- |
-| `docker-compose: command not found` | Run `sudo apt install docker-compose`                                |
-| `Error: no such service zoom-bot`   | Ensure the service name in `docker-compose.yml` is correct           |
-| `config.toml not found`             | Verify the file exists in the correct directory                      |
-| `port already in use`               | Stop any processes using the port (`sudo lsof -i :3000`) and restart |
-
----
-
-## 8. Next Steps
-
-### If Everything Works
-
-- 🎯 **You now have a fully working Zoom bot** that can be controlled via a web server!
-- ✅ The next step would be to **transition to multiple instances** or **migrate to Kubernetes**.
-
-### If There Are Issues
-
-- ❌ If any step fails, check the logs:
-  ```bash
-  docker logs <container_id>
-  ```
-- 📢 Share error messages with me, and I’ll help troubleshoot.
+| **Issue**                           | **Solution**                                            |
+| ----------------------------------- | ------------------------------------------------------- |
+| `docker-compose: command not found` | Install using `sudo apt install docker-compose`         |
+| `Error: no such service zoom-bot`   | Verify service name in `docker-compose.yml`             |
+| `config.toml not found`             | Ensure the file exists in the correct directory         |
+| `port already in use`               | Stop the process using `sudo lsof -i :3000` and restart |
 
 ---
