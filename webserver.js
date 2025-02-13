@@ -5,14 +5,22 @@ const tomlify = require('tomlify'); // converting json to toml
 const toml = require('toml'); // for reading a toml file
 const { spawn } = require('child_process') // stream docker log to console
 const WebSocket = require('ws')
-const Docker = require('dockerode');
-const docker = new Docker()
 const { getFile, audioFilePath, convertPcmToWav, transcribeAudio } = require('./audio-handler')
+const rateLimit = require('express-rate-limit');
+const RedisStore = require('rate-limit-redis')
 
 const CONFIG_PATH = path.join(__dirname, 'config.toml') // path to config file
 const DATA_DIR = path.join(__dirname, 'meeting-data')
 const AUDIO_OUTPUT_PATH = path.join(__dirname, "out", "build")
 console.log(AUDIO_OUTPUT_PATH)
+
+const limiter = rateLimit({
+    windowMs: 15 * 60 * 1000, // 15min window
+    max: 30, // limit each ip to 30 requests per window
+    message: 'Too many requests. Please try again later.',
+    standardHeaders: true,
+    legacyHeaders: false,
+})
 
 class ZoomBotManager {
     constructor() {
@@ -40,6 +48,17 @@ class ZoomBotManager {
             }
             next();
         });
+
+        // Apply rate limiting to all routes
+        this.app.use('/join-meeting', limiter);
+        this.app.use('/meeting', limiter);
+
+        // More specific rate limits for sensitive endpoints
+        const strictLimiter = rateLimit({
+            windowMs: 60 * 60 * 1000, // 1 hour
+            max: 30
+        });
+        this.app.use('/config', strictLimiter);
 
         // change config file for each instance
         this.app.get('/config', this.handleGetConfig.bind(this));
@@ -97,6 +116,8 @@ class ZoomBotManager {
             const collector = await this.createDataCollector(join_url || meeting_id, containerName);
             this.activeCollectors.set(join_url || meeting_id, collector);
 
+            console.log("bot started")
+
             res.json({
                 ok: true,
                 message: "Bot configured and data collection started",
@@ -124,21 +145,9 @@ class ZoomBotManager {
             }
         };
     }
-
     // optional || not used yet
     handleWebSocketConnection(ws) {
-        ws.on('message', async (message) => {
-            try {
-                const data = JSON.parse(message);
-                const collector = this.activeCollectors.get(data.meetingId);
-                if (collector) {
-                    await this.processIncomingData(collector, data);
-                    await this.saveDataToStorage(collector)
-                }
-            } catch (err) {
-                console.error('Error processing WebSocket message:', error);
-            }
-        })
+        // websocket logic
     }
 
     // optional
@@ -206,121 +215,6 @@ class ZoomBotManager {
             });
         }
         deleteOldFiles(AUDIO_OUTPUT_PATH);
-    }
-    async processIncomingData(collector, data) {
-        switch (data.type) {
-            case 'participant':
-                this.updateParticipantData(collector, data);
-                break;
-            case 'caption':
-                this.updateCaptionData(collector, data);
-                break;
-            case 'event':
-                this.updateEventData(collector, data);
-                break;
-        }
-    }
-    updateParticipantData(collector, data) {
-        const { participantId, action, details } = data;
-        const participants = collector.data.participants;
-
-        if (action === 'join') {
-            participants.set(participantId, {
-                ...details,
-                joinTime: new Date(),
-                events: []
-            });
-        } else if (action === 'leave') {
-            const participant = participants.get(participantId);
-            if (participant) {
-                participant.leaveTime = new Date();
-            }
-        }
-
-        collector.metrics.participantCount = participants.size;
-    }
-    // deprecated
-    updateCaptionData(collector, data) {
-        const { timestamp, speakerId, content, language } = data;
-
-        // Create a structured caption object
-        const captionEntry = {
-            timestamp: new Date(timestamp),
-            speakerId,
-            speakerName: collector.data.participants.get(speakerId)?.name || 'Unknown',
-            content,
-            language: language || 'en',
-            meetingTime: Date.now() - collector.startTime // Time since meeting started
-        };
-
-        // Add caption to the collection
-        collector.data.captions.push(captionEntry);
-
-        // Update metrics
-        collector.metrics.captionCount = collector.data.captions.length;
-
-        // Optional: Keep only last N captions in memory to prevent excessive memory usage
-        const MAX_CAPTIONS_IN_MEMORY = 1000;
-        if (collector.data.captions.length > MAX_CAPTIONS_IN_MEMORY) {
-            collector.data.captions = collector.data.captions.slice(-MAX_CAPTIONS_IN_MEMORY);
-        }
-    }
-
-    // optional
-    updateEventData(collector, data) {
-        const { timestamp, eventType, details, participantId } = data;
-
-        // Create a structured event object
-        const eventEntry = {
-            timestamp: new Date(timestamp),
-            eventType,
-            details,
-            participantId,
-            participantName: collector.data.participants.get(participantId)?.name || 'Unknown'
-        };
-
-        // Add event to the collection
-        collector.data.events.push(eventEntry);
-
-        // Update metrics
-        collector.metrics.eventCount = collector.data.events.length;
-
-        // If this event is participant-specific, add it to their history
-        if (participantId) {
-            const participant = collector.data.participants.get(participantId);
-            if (participant) {
-                participant.events = participant.events || [];
-                participant.events.push(eventEntry);
-            }
-        }
-
-        // Optional: Keep only last N events in memory
-        const MAX_EVENTS_IN_MEMORY = 1000;
-        if (collector.data.events.length > MAX_EVENTS_IN_MEMORY) {
-            collector.data.events = collector.data.events.slice(-MAX_EVENTS_IN_MEMORY);
-        }
-    }
-    //optional
-    async saveDataToStorage(collector) {
-        const meetingPath = path.join(DATA_DIR, collector.meetingId);
-
-        if (!fs.existsSync(meetingPath)) {
-            fs.mkdirSync(meetingPath, { recursive: true });
-        }
-
-        // Save current state
-        const dataToSave = {
-            participants: Array.from(collector.data.participants.entries()),
-            captions: collector.data.captions,
-            events: collector.data.events,
-            metrics: collector.metrics,
-            lastUpdated: new Date()
-        };
-
-        await fs.promises.writeFile(
-            path.join(meetingPath, 'meeting_data.json'),
-            JSON.stringify(dataToSave, null, 2)
-        );
     }
 
     async handleGetMeetingData(req, res) {
