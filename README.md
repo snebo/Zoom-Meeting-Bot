@@ -78,25 +78,12 @@ Ensure the following dependencies are installed on your system:
 
 ## Use Cases
 
-1. **Educational Institutions**
+**Medical Professionals**
 
-   - Record lectures
-   - Track student attendance
-   - Generate lecture transcripts
-   - Maintain course archives
+   - Transcribe Therapy Sessions: Automatically transcribe patient sessions, allowing therapists to focus on their patients without the distraction of note-taking.
+   - Record Patient Interactions: Capture audio of sessions for future reference, ensuring accurate documentation of patient progress.
+   - Review and Reflect: Enable therapists to revisit sessions for self-reflection and professional development, enhancing the quality of care provided.
 
-2. **Business Meetings**
-
-   - Create meeting minutes
-   - Track attendance
-   - Document important discussions
-   - Archive meeting content
-
-3. **Event Management**
-   - Monitor webinar attendance
-   - Generate event transcripts
-   - Track participant engagement
-   - Create event documentation
 
 ## System Requirements
 
