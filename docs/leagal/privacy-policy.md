@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Last Updated: [Current Date]
+Last Updated: 14/02/2025
 
 ## 1. Information We Collect
 
@@ -64,6 +64,6 @@ Users have the right to:
 ## 6. Contact
 
 For privacy-related inquiries, contact:
-[Contact Information Placeholder]
+stefano@getexamready.ai
 
 ---
