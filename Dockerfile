@@ -73,6 +73,13 @@ RUN git clone --depth 1 https://github.com/Microsoft/vcpkg.git \
 FROM deps AS build
 
 WORKDIR $cwd
+
+# Copy the entry.sh script into the container
+COPY bin/entry.sh /bin/entry.sh
+
+# Ensure entry.sh is executable
+RUN chmod +x /bin/entry.sh
+
 ENTRYPOINT ["/tini", "--", "./bin/entry.sh"]
 
 
