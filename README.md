@@ -80,10 +80,9 @@ Ensure the following dependencies are installed on your system:
 
 **Medical Professionals**
 
-   - Transcribe Therapy Sessions: Automatically transcribe patient sessions, allowing therapists to focus on their patients without the distraction of note-taking.
-   - Record Patient Interactions: Capture audio of sessions for future reference, ensuring accurate documentation of patient progress.
-   - Review and Reflect: Enable therapists to revisit sessions for self-reflection and professional development, enhancing the quality of care provided.
-
+- Transcribe Therapy Sessions: Automatically transcribe patient sessions, allowing therapists to focus on their patients without the distraction of note-taking.
+- Record Patient Interactions: Capture audio of sessions for future reference, ensuring accurate documentation of patient progress.
+- Review and Reflect: Enable therapists to revisit sessions for self-reflection and professional development, enhancing the quality of care provided.
 
 ## System Requirements
 
@@ -151,7 +150,32 @@ project/
    docker --version
    ```
 
-### 2.2 Install Node.js and npm
+### 2.2 Install Cmake and Vcpkg
+
+1. install cmake and vcpkg
+
+   ```bash
+   sudo apt-get update && \
+   sudo apt-get install -y build-essential cmake
+   sudo apt-get install -y pkgconf
+   sudo apt-get install -y gtkmm-3.0
+   ```
+
+2. install missing libraries
+
+   ```bash
+   sudo apt-get install -y --no-install-recommends --no-install-suggests \
+    libx11-xcb1 \
+    libxcb-xfixes0 \
+    libxcb-shape0 \
+    libxcb-shm0 \
+    libxcb-randr0 \
+    libxcb-image0 \
+    libxcb-keysyms1 \
+    libxcb-xtest0
+   ```
+
+### 2.3 Install Node.js and npm
 
 1. Install Node.js (LTS version recommended):
    ```bash
