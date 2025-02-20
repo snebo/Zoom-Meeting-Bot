@@ -531,7 +531,7 @@ function deleteOldFiles(folderPath) {
 }
 
 const botManager = new ZoomBotManager();
-const PORT = 5000;
+const PORT = process.env.PORT || 5000;
 botManager.app.listen(PORT, () => {
     console.log(`Zoom Bot Manager running at http://localhost:${PORT}`);
 });
