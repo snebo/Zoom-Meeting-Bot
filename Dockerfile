@@ -9,22 +9,12 @@ WORKDIR $cwd
 
 ARG DEBIAN_FRONTEND=noninteractive
 
-# Install GCC 12 and other dependencies
-RUN apt-get update && \
-    apt-get install -y software-properties-common && \
-    add-apt-repository -y ppa:ubuntu-toolchain-r/test && \
-    apt-get update && \
-    apt-get install -y gcc-12 g++-12 && \
-    update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-12 100 && \
-    update-alternatives --install /usr/bin/g++ g++ /usr/bin/g++-12 100
-
 #  Install Dependencies
 RUN apt-get update  \
     && apt-get install -y \
     build-essential \
     ca-certificates \
     cmake \
-    make \
     curl \
     gdb \
     git \
@@ -52,7 +42,7 @@ RUN apt-get update  \
     tar \
     unzip \
     zip
-
+    
 # Install make
 RUN apt-get clean && rm -rf /var/lib/apt/lists/* && apt-get update && \
     apt-get install -y make
