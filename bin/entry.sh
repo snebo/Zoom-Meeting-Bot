@@ -6,7 +6,7 @@ BUILD=build
 # directory for application output
 mkdir -p out
 
-set -x # see the logs
+set -x # show cmake process
 
 setup-pulseaudio() {
   # Enable dbus
@@ -35,8 +35,15 @@ setup-pulseaudio() {
 }
 
 build() {
+  # check if dir exists but does not contain cmake files
+  if [[ -d "$BUILD" && ! -f "$BUILD/Makefile" ]]; then
+    echo "Build directory exists but is incomplete. Removing and reconfiguring..."
+    rm -rf "$BUILD"
+  fi
+
   # Configure CMake if this is the first run
   [[ ! -d "$BUILD" ]] && {
+    echo "Configuring Cmake..."
     cmake -B "$BUILD" -S . --preset debug || exit;
     npm --prefix=client install
   }
@@ -49,8 +56,7 @@ build() {
   setup-pulseaudio &> /dev/null || exit;
 
   # Build the Source Code
-  # cmake --build "$BUILD"
-  /usr/bin/make -C "$BUILD"  # trying explicit paths
+  cmake --build "$BUILD"
 }
 
 run() {
