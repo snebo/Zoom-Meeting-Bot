@@ -6,6 +6,8 @@ BUILD=build
 # directory for application output
 mkdir -p out
 
+set -x # see the logs
+
 setup-pulseaudio() {
   # Enable dbus
   if [[  ! -d /var/run/dbus ]]; then
@@ -47,7 +49,8 @@ build() {
   setup-pulseaudio &> /dev/null || exit;
 
   # Build the Source Code
-  cmake --build "$BUILD"
+  # cmake --build "$BUILD"
+  /usr/bin/make -C "$BUILD"  # trying explicit paths
 }
 
 run() {
