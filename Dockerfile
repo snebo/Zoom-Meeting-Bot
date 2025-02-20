@@ -9,8 +9,8 @@ WORKDIR $cwd
 
 ARG DEBIAN_FRONTEND=noninteractive
 
-# # Install GCC 12
-RUN apt-get update && \
+# Install GCC 12 and other dependencies
+RUN apt-get clean && rm -rf /var/lib/apt/lists/* && apt-get update && \
     apt-get install -y software-properties-common && \
     add-apt-repository -y ppa:ubuntu-toolchain-r/test && \
     apt-get update && \
@@ -18,9 +18,9 @@ RUN apt-get update && \
     update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-12 100 && \
     update-alternatives --install /usr/bin/g++ g++ /usr/bin/g++-12 100
 
-#  Install Dependencies
-RUN apt-get update  \
-    && apt-get install -y \
+# Install other dependencies
+RUN apt-get clean && rm -rf /var/lib/apt/lists/* && apt-get update && \
+    apt-get install -y --no-install-recommends \
     build-essential \
     ca-certificates \
     cmake \
@@ -52,13 +52,15 @@ RUN apt-get update  \
     unzip \
     zip
 
-RUN apt-get update && apt-get install -y make
+# Install make
+RUN apt-get clean && rm -rf /var/lib/apt/lists/* && apt-get update && \
+    apt-get install -y make
 
 # Install ALSA
 RUN apt-get install -y libasound2 libasound2-plugins alsa alsa-utils alsa-oss
 
 # Install Pulseaudio
-RUN apt-get install -y  pulseaudio pulseaudio-utils
+RUN apt-get install -y pulseaudio pulseaudio-utils
 
 FROM base AS deps
 
@@ -76,10 +78,7 @@ FROM deps AS build
 
 WORKDIR $cwd
 
+COPY ./bin/entry.sh ./bin/entry.sh
 RUN chmod +x /bin/entry.sh
-COPY /bin/entry.sh /bin/entry.sh
-COPY /bin/entry.sh /entry.sh
 
 ENTRYPOINT ["/tini", "--", "./bin/entry.sh"]
-
-
