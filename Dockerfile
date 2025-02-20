@@ -52,6 +52,8 @@ RUN apt-get update  \
     unzip \
     zip
 
+RUN apt-get update && apt-get install -y make
+
 # Install ALSA
 RUN apt-get install -y libasound2 libasound2-plugins alsa alsa-utils alsa-oss
 
@@ -74,10 +76,7 @@ FROM deps AS build
 
 WORKDIR $cwd
 
-# Copy the entry.sh script into the container
-COPY bin/entry.sh /bin/entry.sh
-
-# Ensure entry.sh is executable
+COPY entry.sh /bin/entry.sh
 RUN chmod +x /bin/entry.sh
 
 ENTRYPOINT ["/tini", "--", "./bin/entry.sh"]
