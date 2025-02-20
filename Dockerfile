@@ -9,6 +9,15 @@ WORKDIR $cwd
 
 ARG DEBIAN_FRONTEND=noninteractive
 
+# Install GCC 12
+RUN apt-get update && \
+    apt-get install -y software-properties-common && \
+    add-apt-repository -y ppa:ubuntu-toolchain-r/test && \
+    apt-get update && \
+    apt-get install -y gcc-12 g++-12 && \
+    update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-12 100 && \
+    update-alternatives --install /usr/bin/g++ g++ /usr/bin/g++-12 100
+
 #  Install Dependencies
 RUN apt-get update  \
     && apt-get install -y \
