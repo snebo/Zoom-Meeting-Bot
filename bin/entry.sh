@@ -1,16 +1,20 @@
 #!/usr/bin/env bash
 
+# Exit immediately if a command exits with a non-zero status
+set -e
+
 # directory for CMake output
 BUILD=build
 
 # directory for application output
 mkdir -p out
 
-set -x # show cmake process
+# Show the CMake process
+set -x 
 
 setup-pulseaudio() {
   # Enable dbus
-  if [[  ! -d /var/run/dbus ]]; then
+  if [[ ! -d /var/run/dbus ]]; then
     mkdir -p /var/run/dbus
     dbus-uuidgen > /var/lib/dbus/machine-id
     dbus-daemon --config-file=/usr/share/dbus-1/system.conf --print-address
@@ -18,14 +22,13 @@ setup-pulseaudio() {
 
   usermod -G pulse-access,audio root
 
-  # Cleanup to be "stateless" on startup, otherwise pulseaudio daemon can't start
+  # Cleanup to be "stateless" on startup
   rm -rf /var/run/pulse /var/lib/pulse /root/.config/pulse/
   mkdir -p ~/.config/pulse/ && cp -r /etc/pulse/* "$_"
 
   pulseaudio -D --exit-idle-time=-1 --system --disallow-exit
 
   # Create a virtual speaker output
-
   pactl load-module module-null-sink sink_name=SpeakerOutput
   pactl set-default-sink SpeakerOutput
   pactl set-default-source SpeakerOutput.monitor
@@ -35,16 +38,20 @@ setup-pulseaudio() {
 }
 
 build() {
-  # check if dir exists but does not contain cmake files
+  # Check if dir exists but does not contain cmake files
   if [[ -d "$BUILD" && ! -f "$BUILD/Makefile" ]]; then
     echo "Build directory exists but is incomplete. Removing and reconfiguring..."
     rm -rf "$BUILD"
   fi
 
+  # Check compiler versions
+  echo "Using GCC: $(gcc --version | head -n 1)"
+  echo "Using G++: $(g++ --version | head -n 1)"
+
   # Configure CMake if this is the first run
   [[ ! -d "$BUILD" ]] && {
-    echo "Configuring Cmake..."
-    cmake -B "$BUILD" -S . --preset debug || exit;
+    echo "Configuring CMake..."
+    cmake -B "$BUILD" -S . --preset debug -DCMAKE_C_COMPILER=/usr/bin/gcc-12 -DCMAKE_CXX_COMPILER=/usr/bin/g++-12 || exit;
     npm --prefix=client install
   }
 
@@ -52,7 +59,7 @@ build() {
   LIB="lib/zoomsdk/libmeetingsdk.so"
   [[ ! -f "${LIB}.1" ]] && cp "$LIB"{,.1}
 
-  # Set up and start pulseaudio
+  # Set up and start PulseAudio
   setup-pulseaudio &> /dev/null || exit;
 
   # Build the Source Code
@@ -66,4 +73,3 @@ run() {
 build && run;
 
 exit $?
-
