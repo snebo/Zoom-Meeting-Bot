@@ -38,6 +38,12 @@ setup-pulseaudio() {
 }
 
 build() {
+  # Ensure GCC 12 is used
+  export CC=/usr/bin/gcc-12
+  export CXX=/usr/bin/g++-12
+  update-alternatives --set gcc /usr/bin/gcc-12
+  update-alternatives --set g++ /usr/bin/g++-12
+
   # Check if dir exists but does not contain cmake files
   if [[ -d "$BUILD" && ! -f "$BUILD/Makefile" ]]; then
     echo "Build directory exists but is incomplete. Removing and reconfiguring..."
@@ -51,7 +57,7 @@ build() {
   # Configure CMake if this is the first run
   [[ ! -d "$BUILD" ]] && {
     echo "Configuring CMake..."
-    cmake -B "$BUILD" -S . --preset debug -DCMAKE_C_COMPILER=/usr/bin/gcc-12 -DCMAKE_CXX_COMPILER=/usr/bin/g++-12 || exit;
+    cmake -B "$BUILD" -S . --preset debug || exit;
     npm --prefix=client install
   }
 

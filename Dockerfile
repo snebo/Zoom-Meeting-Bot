@@ -55,6 +55,10 @@ RUN apt-get install -y pulseaudio pulseaudio-utils
 
 FROM base AS deps
 
+RUN apt update && apt install -y gcc-12 g++-12
+RUN update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-12 100 \
+    && update-alternatives --install /usr/bin/g++ g++ /usr/bin/g++-12 100
+
 ENV TINI_VERSION v0.19.0
 ADD https://github.com/krallin/tini/releases/download/${TINI_VERSION}/tini /tini
 RUN chmod +x /tini
