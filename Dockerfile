@@ -69,7 +69,7 @@ FROM deps AS build
 
 WORKDIR $cwd
 
-COPY ./bin/entry.sh ./bin/entry.sh
+COPY ./bin/entry.sh /bin/entry.sh
 RUN chmod +x /bin/entry.sh
 
 ENTRYPOINT ["/tini", "--", "./bin/entry.sh"]
