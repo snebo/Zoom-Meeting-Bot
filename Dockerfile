@@ -38,6 +38,7 @@ RUN apt-get update  \
     libgl1-mesa-dri \
     libxfixes3 \
     linux-libc-dev \
+    libxext-dev \
     pkgconf \
     tar \
     unzip \

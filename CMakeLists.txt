@@ -57,8 +57,14 @@ add_executable(zoomsdk src/main.cpp
 target_include_directories(zoomsdk PRIVATE ${JWT_CPP_INCLUDE_DIRS})
 target_link_libraries(zoomsdk PRIVATE meetingsdk ada::ada CLI11::CLI11 PkgConfig::deps ${OpenCV_LIBS} ${X11_LIBRARIES})
 
+find_library(XEXT_LIB NAMES Xext PATHS /usr/lib/x86_64-linux-gnu)
+if(NOT XEXT_LIB)
+    message(FATAL_ERROR "libXext not found")
+endif()
 
+# target_link_libraries(main PRIVATE ${XEXT_LIB})
 
+target_link_libraries(zoomsdk PRIVATE ${XEXT_LIB})
 
 
 
