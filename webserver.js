@@ -107,22 +107,22 @@ class ZoomBotManager {
                         password: process.env.ZOOM_CLIENT_SECRET
                     }
                 })
-                console.log(data)
-                const accessToken = response.data.access_token;
-                const refreshToken = response.data.refresh_token;
-                const expiresIn = response.data.expires_in;
 
-                //  Store the token securely (Database or session)
-                console.log("Access Token:", accessToken);
-                console.log("Refresh Token:", refreshToken);
+                // attempt to store the data in the backend
+                const phpApiResponse = await axios.post('https://test.qliphealth.com/api/save-zoom-token.php', {
+                    userId,
+                    accessToken: access_token,
+                    refreshToken: refresh_token,
+                    expiresAt: Date.now() + expires_in * 1000
+                });
 
-                // create a temp token that will be used to securely transfer the oath taken
-                const transferToken = generateSecureRandomString(16);
-
-                await storeTemporaryTokenTransfer(transferToken, { userId, accessToken, refreshToken, expiresAt: Date.now() + (expiresIn * 1000) });
-
-                // redirect the users back to the site
-                res.redirect(`${returnUrl}?action=zoom_auth_complete&transfer_token=${transferToken}`);
+                if (phpApiResponse.data.success) {
+                    console.log("OAuth Token Exchange Success:", phpApiResponse.data);
+                    res.redirect(`${returnUrl}?action=zoom_auth_success`);
+                } else {
+                    console.error("OAuth Token Exchange Error:", phpApiResponse.data);
+                    res.redirect(`${returnUrl}?action=zoom_auth_failed&error=${encodeURIComponent(phpApiResponse.data.error)}`);
+                }
             } catch (error) {
                 console.error("OAuth Token Exchange Error:", error.response?.data || error.message);
                 res.redirect(`${returnUrl}?action=zoom_auth_failed&error=${encodeURIComponent(error.message)}`);
