@@ -9,10 +9,11 @@ const WebSocket = require('ws')
 const { getFile, audioFilePath, convertPcmToWav, transcribeAudio } = require('./audio-handler')
 const rateLimit = require('express-rate-limit');
 const RedisStore = require('rate-limit-redis');
+const { default: axios } = require('axios');
 // const { EncryptionManager } = require('./encryption-manager');
 
 const CONFIG_PATH = path.join(__dirname, 'config.toml') // path to config file
-const DATA_DIR = path.join(__dirname, 'meeting-data')
+// const DATA_DIR = path.join(__dirname, 'meeting-data')
 const AUDIO_OUTPUT_PATH = path.join(__dirname, "out", "build")
 console.log(AUDIO_OUTPUT_PATH)
 
@@ -70,6 +71,78 @@ class ZoomBotManager {
         // meeting informationn endpoints
         this.app.get('/meeting/:meetingId/data', this.handleGetMeetingData.bind(this));
         this.app.get('/meetings', this.handleGetActiveMeetings.bind(this));
+
+        // oAuth callback from zoom
+        this.app.get('/oauth/callback', async (req, res) => {
+            console.log("OAuth Callback");
+            const authCode = req.query.code;
+            const stateParam = req.query.state;
+
+            if (!authCode || !stateParam) {
+                console.log("Missing required parameters.");
+                return res.status(400).send("Missing required parameters.");
+            }
+
+            // parse the state parameter
+            const [returnUrl, userId] = stateParam.split('|');
+            try {
+                // exchange the code for an access token
+                const response = await axios.post('https://zoom.us/oauth/token', null, {
+                    params: {
+                        grant_type: 'authorization_code',
+                        code: authCode,
+                        redirect_uri: process.env.ZOOMBOT_REDIRECT_URI
+                    },
+                    auth: {
+                        username: process.env.ZOOM_CLIENT_ID, // Fixed this typo as well (added env.)
+                        password: process.env.ZOOOM_CLIENT_SECRET
+                    }
+                })
+                const accessToken = response.data.access_token;
+                const refreshToken = response.data.refresh_token;
+                const expiresIn = response.data.expires_in;
+
+                //  Store the token securely (Database or session)
+                console.log("Access Token:", accessToken);
+                console.log("Refresh Token:", refreshToken);
+
+                // create a temp token that will be used to securely transfer the oath taken
+                const transferToken = generateSecureRandomString(16);
+
+                await storeTemporaryTokenTransfer(transferToken, { userId, accessToken, refreshToken, expiresAt: Date.now() + (expiresIn * 1000) });
+
+                // redirect the users back to the site
+                res.redirect(`${returnUrl}?action=zoom_auth_complete&transfer_token=${transferToken}`);
+            } catch (error) {
+                console.error("OAuth Token Exchange Error:", error.response?.data || error.message);
+                res.redirect(`${returnUrl}?action=zoom_auth_failed&error=${encodeURIComponent(error.message)}`);
+            }
+        })
+        this.app.post('/api/retrieve-zoom-tokens', express.json(), async (req, res) => {
+            const { transfer_token } = req.body;
+
+            if (!transfer_token) {
+                return res.status(400).json({ error: 'Missing transfer token' });
+            }
+
+            // Retrieve the stored token data
+            const tokenData = await getTemporaryTokenTransfer(transfer_token);
+
+            if (!tokenData) {
+                return res.status(404).json({ error: 'Invalid or expired transfer token' });
+            }
+
+            // Delete the temporary token data after retrieval (one-time use)
+            await deleteTemporaryTokenTransfer(transfer_token);
+
+            // Return the token data to your PHP application
+            res.json({
+                userId: tokenData.userId,
+                accessToken: tokenData.accessToken,
+                refreshToken: tokenData.refreshToken,
+                expiresAt: tokenData.expiresAt
+            });
+        });
     }
     setupWebSocket() {
         // WebSocket server to receive data from the bot
@@ -389,7 +462,6 @@ class ZoomBotManager {
 
         dockerLogs.stderr.on("data", (logError) => this.logError(logError, "Error fetching logs"));
     }
-
 
     async stopDockerContainer(containerName) {
         return new Promise((resolve, reject) => {
