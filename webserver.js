@@ -82,6 +82,14 @@ class ZoomBotManager {
                 console.log("Missing required parameters.");
                 return res.status(400).send("Missing required parameters.");
             }
+            console.log({
+                authCode,
+                stateParam,
+                query: req.query,
+                zbReUri: process.env.ZOOMBOT_REDIRECT_URI,
+                user: process.env.ZOOM_CLIENT_ID,
+                password: process.env.ZOOOM_CLIENT_SECRET,
+            })
 
             // parse the state parameter
             const [returnUrl, userId] = stateParam.split('|');
