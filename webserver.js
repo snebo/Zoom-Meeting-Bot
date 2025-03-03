@@ -10,6 +10,7 @@ const { getFile, audioFilePath, convertPcmToWav, transcribeAudio } = require('./
 const rateLimit = require('express-rate-limit');
 const RedisStore = require('rate-limit-redis');
 const { default: axios } = require('axios');
+const { generateSecureRandomString, storeTemporaryTokenTransfer, getTemporaryTokenTransfer, deleteTemporaryTokenTransfer } = require('./token-management');
 // const { EncryptionManager } = require('./encryption-manager');
 
 const CONFIG_PATH = path.join(__dirname, 'config.toml') // path to config file
@@ -88,7 +89,7 @@ class ZoomBotManager {
                 query: req.query,
                 zbReUri: process.env.ZOOMBOT_REDIRECT_URI,
                 user: process.env.ZOOM_CLIENT_ID,
-                password: process.env.ZOOOM_CLIENT_SECRET,
+                password: process.env.ZOOM_CLIENT_SECRET,
             })
 
             // parse the state parameter
@@ -103,9 +104,10 @@ class ZoomBotManager {
                     },
                     auth: {
                         username: process.env.ZOOM_CLIENT_ID, // Fixed this typo as well (added env.)
-                        password: process.env.ZOOOM_CLIENT_SECRET
+                        password: process.env.ZOOM_CLIENT_SECRET
                     }
                 })
+                console.log(data)
                 const accessToken = response.data.access_token;
                 const refreshToken = response.data.refresh_token;
                 const expiresIn = response.data.expires_in;
