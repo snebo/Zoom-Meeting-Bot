@@ -6,10 +6,6 @@ function generateSecureRandomString(length) {
         .slice(0, length);
 }
 
-// In-memory storage (for development/testing)
-// NOTE: In production, use a database like MongoDB, Redis, or a relational database
-let tokenStorage = {};
-
 /**
  * Stores token data with an expiration time
  * @param {string} token - The transfer token
