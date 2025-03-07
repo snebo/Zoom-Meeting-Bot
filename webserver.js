@@ -8,9 +8,6 @@ const { spawn } = require('child_process') // stream docker log to console
 const WebSocket = require('ws')
 const { getFile, audioFilePath, convertPcmToWav, transcribeAudio } = require('./audio-handler')
 const rateLimit = require('express-rate-limit');
-const RedisStore = require('rate-limit-redis');
-const { default: axios } = require('axios');
-const { generateSecureRandomString, storeTemporaryTokenTransfer, getTemporaryTokenTransfer, deleteTemporaryTokenTransfer } = require('./token-management');
 // const { EncryptionManager } = require('./encryption-manager');
 
 const CONFIG_PATH = path.join(__dirname, 'config.toml') // path to config file
@@ -72,87 +69,6 @@ class ZoomBotManager {
         // meeting informationn endpoints
         this.app.get('/meeting/:meetingId/data', this.handleGetMeetingData.bind(this));
         this.app.get('/meetings', this.handleGetActiveMeetings.bind(this));
-
-        // oAuth callback from zoom
-        this.app.get('/oauth/callback', async (req, res) => {
-            console.log("OAuth Callback");
-            const authCode = req.query.code;
-            const stateParam = req.query.state;
-
-            if (!authCode || !stateParam) {
-                console.log("Missing required parameters.");
-                return res.status(400).send("Missing required parameters.");
-            }
-            console.log({
-                authCode,
-                stateParam,
-                query: req.query,
-                zbReUri: process.env.ZOOMBOT_REDIRECT_URI,
-                user: process.env.ZOOM_CLIENT_ID,
-                password: process.env.ZOOM_CLIENT_SECRET,
-            })
-
-            // parse the state parameter
-            const [returnUrl, userId] = stateParam.split('|');
-            try {
-                // exchange the code for an access token
-                const response = await axios.post('https://zoom.us/oauth/token', null, {
-                    params: {
-                        grant_type: 'authorization_code',
-                        code: authCode,
-                        redirect_uri: process.env.ZOOMBOT_REDIRECT_URI
-                    },
-                    auth: {
-                        username: process.env.ZOOM_CLIENT_ID, // Fixed this typo as well (added env.)
-                        password: process.env.ZOOM_CLIENT_SECRET
-                    }
-                })
-
-                // attempt to store the data in the backend
-                const phpApiResponse = await axios.post('https://test.qliphealth.com/api/save-zoom-token.php', {
-                    userId,
-                    accessToken: access_token,
-                    refreshToken: refresh_token,
-                    expiresAt: Date.now() + expires_in * 1000
-                });
-
-                if (phpApiResponse.data.success) {
-                    console.log("OAuth Token Exchange Success:", phpApiResponse.data);
-                    res.redirect(`${returnUrl}?action=zoom_auth_success`);
-                } else {
-                    console.error("OAuth Token Exchange Error:", phpApiResponse.data);
-                    res.redirect(`${returnUrl}?action=zoom_auth_failed&error=${encodeURIComponent(phpApiResponse.data.error)}`);
-                }
-            } catch (error) {
-                console.error("OAuth Token Exchange Error:", error.response?.data || error.message);
-                res.redirect(`${returnUrl}?action=zoom_auth_failed&error=${encodeURIComponent(error.message)}`);
-            }
-        })
-        this.app.post('/api/retrieve-zoom-tokens', express.json(), async (req, res) => {
-            const { transfer_token } = req.body;
-
-            if (!transfer_token) {
-                return res.status(400).json({ error: 'Missing transfer token' });
-            }
-
-            // Retrieve the stored token data
-            const tokenData = await getTemporaryTokenTransfer(transfer_token);
-
-            if (!tokenData) {
-                return res.status(404).json({ error: 'Invalid or expired transfer token' });
-            }
-
-            // Delete the temporary token data after retrieval (one-time use)
-            await deleteTemporaryTokenTransfer(transfer_token);
-
-            // Return the token data to your PHP application
-            res.json({
-                userId: tokenData.userId,
-                accessToken: tokenData.accessToken,
-                refreshToken: tokenData.refreshToken,
-                expiresAt: tokenData.expiresAt
-            });
-        });
     }
     setupWebSocket() {
         // WebSocket server to receive data from the bot
