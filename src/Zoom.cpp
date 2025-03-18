@@ -368,3 +368,15 @@ void Zoom::makeBotCoHost(unsigned int botId)
         curl_easy_cleanup(curl);
     }
 }
+
+void Zoom::onRecordingStatus(ZOOMSDK::RecordingStatus status) {}
+void Zoom::onCloudRecordingStatus(ZOOMSDK::RecordingStatus status) {}
+void Zoom::onRecordPrivilegeChanged(bool bCanRec) {}
+void Zoom::onLocalRecordingPrivilegeRequestStatus(ZOOMSDK::RequestLocalRecordingStatus status) {}
+void Zoom::onRequestCloudRecordingResponse(ZOOMSDK::RequestStartCloudRecordingStatus status) {}
+void Zoom::onLocalRecordingPrivilegeRequested(ZOOMSDK::IRequestLocalRecordingPrivilegeHandler* handler) {}
+void Zoom::onStartCloudRecordingRequested(ZOOMSDK::IRequestStartCloudRecordingHandler* handler) {}
+void Zoom::onCloudRecordingStorageFull(time_t gracePeriodDate) {}
+void Zoom::onEnableAndStartSmartRecordingRequested(ZOOMSDK::IRequestEnableAndStartSmartRecordingHandler* handler) {}
+void Zoom::onSmartRecordingEnableActionCallback(ZOOMSDK::ISmartRecordingEnableActionHandler* handler) {}
+void Zoom::onTranscodingStatusChanged(ZOOMSDK::TranscodingStatus status, const zchar_t* path) {}

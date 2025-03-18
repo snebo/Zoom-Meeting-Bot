@@ -38,7 +38,7 @@ using namespace ZOOMSDK;
 
 typedef chrono::time_point<chrono::system_clock> time_point;
 
-class Zoom : public Singleton<Zoom>, public IMeetingRecordingCtrlEvent
+class Zoom : public Singleton<Zoom>, public ZOOMSDK::IMeetingRecordingCtrlEvent
 {
     friend class Singleton<Zoom>;
 
@@ -59,6 +59,20 @@ class Zoom : public Singleton<Zoom>, public IMeetingRecordingCtrlEvent
     ZoomSDKAudioRawDataDelegate *m_audioSource = nullptr;
 
     ZoomSDKVideoSource *m_videoSource = nullptr;
+
+
+    // support import of imeetingrecorder
+     void onRecordingStatus(ZOOMSDK::RecordingStatus status) override;
+    void onCloudRecordingStatus(ZOOMSDK::RecordingStatus status) override;
+    void onRecordPrivilegeChanged(bool bCanRec) override;
+    void onLocalRecordingPrivilegeRequestStatus(ZOOMSDK::RequestLocalRecordingStatus status) override;
+    void onRequestCloudRecordingResponse(ZOOMSDK::RequestStartCloudRecordingStatus status) override;
+    void onLocalRecordingPrivilegeRequested(ZOOMSDK::IRequestLocalRecordingPrivilegeHandler* handler) override;
+    void onStartCloudRecordingRequested(ZOOMSDK::IRequestStartCloudRecordingHandler* handler) override;
+    void onCloudRecordingStorageFull(time_t gracePeriodDate) override;
+    void onEnableAndStartSmartRecordingRequested(ZOOMSDK::IRequestEnableAndStartSmartRecordingHandler* handler) override;
+    void onSmartRecordingEnableActionCallback(ZOOMSDK::ISmartRecordingEnableActionHandler* handler) override;
+    void onTranscodingStatusChanged(ZOOMSDK::TranscodingStatus status, const zchar_t* path) override;
 
     SDKError createServices();
     void generateJWT(const string &key, const string &secret);
@@ -159,7 +173,7 @@ public:
     Zoom() = default;
     virtual ~Zoom() {};
 
-    void onRecordingPrivilegeChanged(bool canRecord) override
+    void onRecordPrivilegeChanged(bool canRecord) override
     {
         if (canRecord)
         {
