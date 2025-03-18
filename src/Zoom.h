@@ -123,6 +123,7 @@ class Zoom : public Singleton<Zoom>, public IMeetingRecordingCtrlEvent
                 std::cout << "Retrieved participants list." << std::endl;
                 int count = participantsList->GetCount();
                 std::cout << "Total participants: " << count << std::endl;
+                unsigned int botId= 0;
 
                 // Iterate through them
                 for (int i = 0; i < count; ++i)
@@ -155,17 +156,30 @@ class Zoom : public Singleton<Zoom>, public IMeetingRecordingCtrlEvent
                         // get the user name
                         std::string username = userInfo->GetUserName();
                         std::cout << "Participant name: " << username << std::endl;
+
+                        // check if the participant is the bot
+                        if(username == m_config.displayName()){
+                            std::cout << "Bot found" << std::endl;
+                            botId = participantId;
+                        }
                     }
                     else
                     {
                         std::cerr << 'failed to get user info for participant' << participantId << std::endl;
                     }
                 }
+                if(botId){
+                    std::cout << "Bot ID: " << botId << std::endl;
+                    makeBotCoHost(botId); // call to make bot co-host
+                }
             }
             else
             {
                 std::cerr << "Failed to retrieve participants list." << std::endl;
             }
+        }
+        if(botId){
+
         }
         else
         {

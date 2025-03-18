@@ -1,4 +1,8 @@
 #include "Zoom.h"
+#include <curl/curl.h> // to make http request
+#include "Config.h"
+#include <string>
+#include <iostream>
 
 SDKError Zoom::config(int ac, char** av) {
     auto status = m_config.read(ac, av);
@@ -308,4 +312,59 @@ bool Zoom::hasError(const SDKError e, const string& action) {
         }
     }
     return isError;
+}
+
+std::string extractMeetingId(const std::string& joinUrl){
+    size_t lastSlashPos = joinUrl.find_last_of('/');
+    if (lastSlashPos != std::string::npos){
+        std::string meetingId = joinUrl.substr(lastSlashPos + 1);
+
+        // find the pos of the ?
+        size_t queryPos = meetingID.find('?');
+        if(queryPos != std::string::npos){
+            meetingId = meetingId.substr(0,queryPos);
+        }
+        if (meetingId.find(".1") != std::string::npos) {
+            //remove trailing .1
+            meetingId = meetingId.substr(0, meetingId.find(".1"));
+        }
+        return meetingId;
+    }
+    return "";
+}
+
+void Zoom::makeBotCoHost(unsigned int botId)
+{
+    Config m_config;
+    std::string meetingId =!m_config.meetingId().empty() ? m_config.meetingId() : extractMeetingId(m_config.joinUrl());
+    std::string accessToken = m_config.joinToken();
+
+    std::string url = "https://api.zoom.us/v2/meetings/" + meetingId + "/participants/" + std::to_string(botId) + "/role";
+
+    // Create JSON payload
+    std::string payload = R"({"role": "co-host"})";
+
+    CURL *curl = curl_easy_init();
+    if (curl)
+    {
+        struct curl_slist *headers = NULL;
+        headers = curl_slist_append(headers, "Content-Type: application/json");
+        headers = curl_slist_append(headers, ("Authorization: Bearer " + accessToken).c_str());
+
+        curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
+        curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
+        curl_easy_setopt(curl, CURLOPT_POSTFIELDS, payload.c_str());
+
+        CURLcode res = curl_easy_perform(curl);
+        if (res != CURLE_OK)
+        {
+            std::cerr << "Failed to make bot co-host: " << curl_easy_strerror(res) << std::endl;
+        }
+        else
+        {
+            std::cout << "Bot successfully promoted to co-host." << std::endl;
+        }
+
+        curl_easy_cleanup(curl);
+    }
 }
