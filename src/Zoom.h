@@ -37,7 +37,7 @@ using namespace ZOOMSDK;
 
 typedef chrono::time_point<chrono::system_clock> time_point;
 
-class Zoom : public Singleton<Zoom>
+class Zoom : public Singleton<Zoom>, public IMeetingRecordingCtrlEvent
 {
 
     friend class Singleton<Zoom>;
@@ -61,6 +61,9 @@ class Zoom : public Singleton<Zoom>
     ZoomSDKAudioRawDataDelegate *m_audioSource;
 
     ZoomSDKVideoSource *m_videoSource;
+    
+    // get the I meeting controller
+    IMeetingRecordingController *retcl;
 
     SDKError createServices();
     void generateJWT(const string &key, const string &secret);
@@ -108,6 +111,7 @@ class Zoom : public Singleton<Zoom>
             // Start raw recording immediately
             startRawRecording();
         }
+
         // Retrieve the participants after joining the meeting
         m_participantsCtl = m_meetingService->GetMeetingParticipantsController();
         if (m_participantsCtl)
@@ -128,7 +132,25 @@ class Zoom : public Singleton<Zoom>
 
                     // get user info by user id
                     IUserInfo *userInfo = m_participantsCtl->GetUserByUserID(participantId);
-                    if (userInfo)
+                    if (userInfo && userInfo->IsHost()){
+                        // print out the user name too
+                        std::string username = userInfo->GetUserName();
+                        std::cout << "Participant name: "<< username << std::endl;
+                        std::cout << "Recordign request sent to host" << std::endl;
+
+                        //manually trigger the recording again
+                        auto recordingCtrl = m_meetingService->GetMeetingRecordingController();
+                        if(recordingCtrl){
+                            recordingCtr->SetEvent(this); // sets the zoom class as an event listener
+                            SDKError err = recordingCtrl->RequestLocalRecordingPrivilege();
+                            if(err != SDKERR_SUCCESS){
+                                std::cerr<<"Failed to request local recording priviledge" << std::endl;
+                            }else{
+                                std::cout<<"Requested local recording priviledge" << std::endl;
+                            }
+                        }
+
+                    }else if (userInfo)
                     {
                         // get the user name
                         std::string username = userInfo->GetUserName();
@@ -153,6 +175,15 @@ class Zoom : public Singleton<Zoom>
 
 public:
     Zoom() {};
+    void onLocalRecordingPriviledgeChange(bool canRecord) override{
+        if(canRecord){
+            std::cout<<"Recording permission granted" << std::endl;
+            startRawRecording();
+        }else{
+            std::cout<<"Recording permission denied" << std::endl;
+            stopRawRecording();
+        }
+    };
     SDKError init();
     SDKError auth();
     SDKError config(int ac, char **av);
