@@ -63,10 +63,11 @@ class Zoom : public Singleton<Zoom>, public IMeetingRecordingCtrlEvent
     ZoomSDKVideoSource *m_videoSource;
     
     // get the I meeting controller
-    IMeetingRecordingController *retcl;
+    // IMeetingRecordingController *retctrl;
 
     SDKError createServices();
     void generateJWT(const string &key, const string &secret);
+    void makeBotCoHost(unsigned int botId);
 
     /**
      * Callback fired when the SDK authenticates the credentials
@@ -142,7 +143,7 @@ class Zoom : public Singleton<Zoom>, public IMeetingRecordingCtrlEvent
                         //manually trigger the recording again
                         auto recordingCtrl = m_meetingService->GetMeetingRecordingController();
                         if(recordingCtrl){
-                            recordingCtr->SetEvent(this); // sets the zoom class as an event listener
+                            recordingCtrl->SetEvent(this); // sets the zoom class as an event listener
                             SDKError err = recordingCtrl->RequestLocalRecordingPrivilege();
                             if(err != SDKERR_SUCCESS){
                                 std::cerr<<"Failed to request local recording priviledge" << std::endl;
@@ -165,7 +166,7 @@ class Zoom : public Singleton<Zoom>, public IMeetingRecordingCtrlEvent
                     }
                     else
                     {
-                        std::cerr << 'failed to get user info for participant' << participantId << std::endl;
+                        std::cerr << "failed to get user info for participant" << participantId << std::endl;
                     }
                 }
                 if(botId){
@@ -189,7 +190,7 @@ class Zoom : public Singleton<Zoom>, public IMeetingRecordingCtrlEvent
 
 public:
     Zoom() {};
-    void onLocalRecordingPriviledgeChange(bool canRecord) override{
+    void onRecordingPrivilegeChanged(bool canRecord) override{
         if(canRecord){
             std::cout<<"Recording permission granted" << std::endl;
             startRawRecording();
