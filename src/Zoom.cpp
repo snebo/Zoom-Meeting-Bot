@@ -412,10 +412,36 @@ void Zoom::onRecordPrivilegeChanged(bool bCanRec) {
 void Zoom::onLocalRecordingPrivilegeRequestStatus(ZOOMSDK::RequestLocalRecordingStatus status) {}
 void Zoom::onRequestCloudRecordingResponse(ZOOMSDK::RequestStartCloudRecordingStatus status) {}
 void Zoom::onLocalRecordingPrivilegeRequested(ZOOMSDK::IRequestLocalRecordingPrivilegeHandler* handler) {
-    if (handler) {
+    if (!handler) {
+        std::cerr << "Invalid recording privilege handler received" << std::endl;
+        return;
+    }
+    
+    try {
         std::cout << "Local recording privilege request received. Auto-approving." << std::endl;
-        handler->GrantLocalRecordingPrivilege();
-        std::cout << "I think it granted privilidges" << std::endl;
+        
+        // Get information about who's requesting
+        unsigned int requesterID = handler->GetRequesterId();
+        IUserInfo* requesterInfo = nullptr;
+        
+        if (m_participantsCtl) {
+            requesterInfo = m_participantsCtl->GetUserByUserID(requesterID);
+        }
+        
+        std::string requesterName = requesterInfo ? requesterInfo->GetUserName() : "Unknown user";
+        std::cout << "Request from: " << requesterName << " (ID: " << requesterID << ")" << std::endl;
+        
+        // Approve the request with proper error handling
+        SDKError err = handler->GrantLocalRecordingPrivilege();
+        if (hasError(err, "grant recording privilege")) {
+            std::cerr << "Failed to grant recording privilege" << std::endl;
+        } else {
+            std::cout << "Recording privilege granted successfully" << std::endl;
+        }
+    } catch (const std::exception& e) {
+        std::cerr << "Exception in onLocalRecordingPrivilegeRequested: " << e.what() << std::endl;
+    } catch (...) {
+        std::cerr << "Unknown exception in onLocalRecordingPrivilegeRequested" << std::endl;
     }
 }
 void Zoom::onStartCloudRecordingRequested(ZOOMSDK::IRequestStartCloudRecordingHandler* handler) {}

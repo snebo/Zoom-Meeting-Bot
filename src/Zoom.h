@@ -162,13 +162,25 @@ class Zoom : public Singleton<Zoom>, public ZOOMSDK::IMeetingRecordingCtrlEvent
                 
                 cout << "Recording request sent to host." << endl;
                 auto recordingCtrl = m_meetingService->GetMeetingRecordingController();
-                if (recordingCtrl)
-                {
+                // if (recordingCtrl)
+                // {
+                //     recordingCtrl->SetEvent(this);
+                //     ZOOMSDK::SDKError err = recordingCtrl->RequestLocalRecordingPrivilege();
+                //     if (err != SDKERR_SUCCESS)
+                //     {
+                //         cerr << "Failed to request local recording privilege., error: " << err << endl;
+                //     }
+                // }
+                if (recordingCtrl) {
+                    // Set this class as the event handler (since it implements IMeetingRecordingCtrlEvent)
                     recordingCtrl->SetEvent(this);
-                    ZOOMSDK::SDKError err = recordingCtrl->RequestLocalRecordingPrivilege();
-                    if (err != SDKERR_SUCCESS)
-                    {
-                        cerr << "Failed to request local recording privilege., error: " << err << endl;
+                    
+                    // Try to start recording if we already have permission
+                    if (recordingCtrl->CanStartRawRecording() == SDKERR_SUCCESS) {
+                        startRawRecording();
+                    } else {
+                        // Request permission
+                        recordingCtrl->RequestLocalRecordingPrivilege();
                     }
                 }
             }
