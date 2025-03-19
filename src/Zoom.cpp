@@ -314,15 +314,15 @@ bool Zoom::hasError(const SDKError e, const string& action) {
     return isError;
 }
 
-std::string extractMeetingId(const std::string& joinUrl){
+std::string extractMeetingId(const std::string& joinUrl) {
     size_t lastSlashPos = joinUrl.find_last_of('/');
-    if (lastSlashPos != std::string::npos){
+    if (lastSlashPos != std::string::npos) {
         std::string meetingId = joinUrl.substr(lastSlashPos + 1);
 
         // find the pos of the ?
-        size_t queryPos = meetingID.find('?');
-        if(queryPos != std::string::npos){
-            meetingId = meetingId.substr(0,queryPos);
+        size_t queryPos = meetingId.find('?');  // Changed meetingID to meetingId
+        if(queryPos != std::string::npos) {
+            meetingId = meetingId.substr(0, queryPos);
         }
         if (meetingId.find(".1") != std::string::npos) {
             //remove trailing .1
@@ -333,20 +333,27 @@ std::string extractMeetingId(const std::string& joinUrl){
     return "";
 }
 
-void Zoom::makeBotCoHost(unsigned int botId)
-{
-    Config m_config;
-    std::string meetingId =!m_config.meetingId().empty() ? m_config.meetingId() : extractMeetingId(m_config.joinUrl());
-    std::string accessToken = m_config.joinToken();
+void Zoom::makeBotCoHost(unsigned int botId) {
+    // Use existing m_config instead of creating a new one
+    std::string meetingId = !m_config.meetingId().empty() ? 
+                           m_config.meetingId() : 
+                           extractMeetingId(m_config.joinUrl());
+    
+    // Check if we have a valid OAuth token (not the joinToken)
+    std::string accessToken = m_config.oauthToken();  // Assume you add this method
+    if (accessToken.empty()) {
+        std::cerr << "OAuth token required for API operations" << std::endl;
+        return;
+    }
 
-    std::string url = "https://api.zoom.us/v2/meetings/" + meetingId + "/participants/" + std::to_string(botId) + "/role";
+    std::string url = "https://api.zoom.us/v2/meetings/" + meetingId + 
+                     "/participants/" + std::to_string(botId) + "/role";
 
     // Create JSON payload
     std::string payload = R"({"role": "co-host"})";
 
     CURL *curl = curl_easy_init();
-    if (curl)
-    {
+    if (curl) {
         struct curl_slist *headers = NULL;
         headers = curl_slist_append(headers, "Content-Type: application/json");
         headers = curl_slist_append(headers, ("Authorization: Bearer " + accessToken).c_str());
@@ -354,17 +361,29 @@ void Zoom::makeBotCoHost(unsigned int botId)
         curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
         curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
         curl_easy_setopt(curl, CURLOPT_POSTFIELDS, payload.c_str());
+        
+        // Add these to capture the response
+        std::string response;
+        curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, 
+                         [](char *ptr, size_t size, size_t nmemb, std::string *data) -> size_t {
+                             data->append(ptr, size * nmemb);
+                             return size * nmemb;
+                         });
+        curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
 
+        long http_code = 0;
         CURLcode res = curl_easy_perform(curl);
-        if (res != CURLE_OK)
-        {
+        curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &http_code);
+        
+        if (res != CURLE_OK) {
             std::cerr << "Failed to make bot co-host: " << curl_easy_strerror(res) << std::endl;
-        }
-        else
-        {
+        } else if (http_code >= 400) {
+            std::cerr << "API error: " << http_code << " Response: " << response << std::endl;
+        } else {
             std::cout << "Bot successfully promoted to co-host." << std::endl;
         }
 
+        curl_slist_free_all(headers);
         curl_easy_cleanup(curl);
     }
 }
