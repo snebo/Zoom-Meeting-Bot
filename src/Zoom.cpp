@@ -414,7 +414,10 @@ void Zoom::onRequestCloudRecordingResponse(ZOOMSDK::RequestStartCloudRecordingSt
 void Zoom::onLocalRecordingPrivilegeRequested(ZOOMSDK::IRequestLocalRecordingPrivilegeHandler* handler) {
     if (handler) {
         std::cout << "Local recording privilege request received. Auto-approving." << std::endl;
-        handler->GrantLocalRecordingPrivilege(true);
+        SDKError err = handler->GrantLocalRecordingPrivilege();
+        if (err != SDKERR_SUCCESS) {
+            std::cout << "Unable to auto set bot privileges: " << err << std::endl;
+        }
     }
 }
 void Zoom::onStartCloudRecordingRequested(ZOOMSDK::IRequestStartCloudRecordingHandler* handler) {}
