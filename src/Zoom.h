@@ -152,25 +152,27 @@ class Zoom : public Singleton<Zoom>, public ZOOMSDK::IMeetingRecordingCtrlEvent
                 cout << "Participant ID: " << participantId << endl;
                 cout << "Participant name: " << username << endl;
             }
-            
+
 
             if (userInfo->IsHost())
             {
+                if (botId){
+                    makeBotCoHost(botId); // elevate the bot if a host is found
+                }
+                
                 cout << "Recording request sent to host." << endl;
                 auto recordingCtrl = m_meetingService->GetMeetingRecordingController();
                 if (recordingCtrl)
                 {
                     recordingCtrl->SetEvent(this);
-                    if (recordingCtrl->RequestLocalRecordingPrivilege() != SDKERR_SUCCESS)
+                    ZOOMSDK::SDKError err = recordingCtrl->RequestLocalRecordingPrivilege();
+                    if (err != SDKERR_SUCCESS)
                     {
-                        cerr << "Failed to request local recording privilege." << endl;
+                        cerr << "Failed to request local recording privilege., error: " << err << endl;
                     }
                 }
             }
         }
-
-        if (botId)
-            makeBotCoHost(botId);
     };
 
 public:

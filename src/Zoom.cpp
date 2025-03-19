@@ -32,6 +32,11 @@ SDKError Zoom::init() {
         Log::error("InitSDK failed");
         return err;
     }
+    // supposed to approve the request of auto approving the bot
+    auto recordingCtrl = m_meetingService->GetMeetingRecordingController();
+    if (recordingCtrl) {
+        recordingCtrl->SetEvent(this);
+    }
     
     return createServices();
 }
@@ -406,7 +411,12 @@ void Zoom::onRecordPrivilegeChanged(bool bCanRec) {
 }
 void Zoom::onLocalRecordingPrivilegeRequestStatus(ZOOMSDK::RequestLocalRecordingStatus status) {}
 void Zoom::onRequestCloudRecordingResponse(ZOOMSDK::RequestStartCloudRecordingStatus status) {}
-void Zoom::onLocalRecordingPrivilegeRequested(ZOOMSDK::IRequestLocalRecordingPrivilegeHandler* handler) {}
+void Zoom::onLocalRecordingPrivilegeRequested(ZOOMSDK::IRequestLocalRecordingPrivilegeHandler* handler) {
+    if (handler) {
+        std::cout << "Local recording privilege request received. Auto-approving." << std::endl;
+        handler->GrantLocalRecordingPrivilege(true);
+    }
+}
 void Zoom::onStartCloudRecordingRequested(ZOOMSDK::IRequestStartCloudRecordingHandler* handler) {}
 void Zoom::onCloudRecordingStorageFull(time_t gracePeriodDate) {}
 void Zoom::onEnableAndStartSmartRecordingRequested(ZOOMSDK::IRequestEnableAndStartSmartRecordingHandler* handler) {}
