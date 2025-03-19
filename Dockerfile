@@ -39,6 +39,7 @@ RUN apt-get update  \
     libxfixes3 \
     linux-libc-dev \
     libxext-dev \
+    libcurl4-openssl-dev \
     pkgconf \
     tar \
     unzip \
