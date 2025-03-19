@@ -1,5 +1,5 @@
 #include "Zoom.h"
-#include <curl/curl.h> // to make http request
+// #include <curl/curl.h> // to make http request
 #include "Config.h"
 #include <string>
 #include <iostream>
