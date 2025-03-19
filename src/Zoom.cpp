@@ -415,7 +415,7 @@ void Zoom::onLocalRecordingPrivilegeRequested(ZOOMSDK::IRequestLocalRecordingPri
     if (handler) {
         std::cout << "Local recording privilege request received. Auto-approving." << std::endl;
         handler->GrantLocalRecordingPrivilege();
-        std::cout << "I think it granted privilidges"
+        std::cout << "I think it granted privilidges" << std::endl;
     }
 }
 void Zoom::onStartCloudRecordingRequested(ZOOMSDK::IRequestStartCloudRecordingHandler* handler) {}
