@@ -390,7 +390,15 @@ void Zoom::makeBotCoHost(unsigned int botId) {
 
 void Zoom::onRecordingStatus(ZOOMSDK::RecordingStatus status) {}
 void Zoom::onCloudRecordingStatus(ZOOMSDK::RecordingStatus status) {}
-void Zoom::onRecordPrivilegeChanged(bool bCanRec) {}
+void Zoom::onRecordPrivilegeChanged(bool bCanRec) {
+     if (bCanRec) {
+        std::cout << "Recording permission granted." << std::endl;
+        startRawRecording();
+    } else {
+        std::cout << "Recording permission denied." << std::endl;
+        stopRawRecording();
+    }
+}
 void Zoom::onLocalRecordingPrivilegeRequestStatus(ZOOMSDK::RequestLocalRecordingStatus status) {}
 void Zoom::onRequestCloudRecordingResponse(ZOOMSDK::RequestStartCloudRecordingStatus status) {}
 void Zoom::onLocalRecordingPrivilegeRequested(ZOOMSDK::IRequestLocalRecordingPrivilegeHandler* handler) {}

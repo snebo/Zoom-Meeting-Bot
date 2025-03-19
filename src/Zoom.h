@@ -173,20 +173,6 @@ public:
     Zoom() = default;
     virtual ~Zoom() {};
 
-    void onRecordPrivilegeChanged(bool canRecord) override
-    {
-        if (canRecord)
-        {
-            cout << "Recording permission granted." << endl;
-            startRawRecording();
-        }
-        else
-        {
-            cout << "Recording permission denied." << endl;
-            stopRawRecording();
-        }
-    };
-
     SDKError init();
     SDKError auth();
     SDKError config(int ac, char **av);
