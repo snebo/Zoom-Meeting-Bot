@@ -32,13 +32,23 @@ SDKError Zoom::init() {
         Log::error("InitSDK failed");
         return err;
     }
-    // supposed to approve the request of auto approving the bot
-    auto recordingCtrl = m_meetingService->GetMeetingRecordingController();
-    if (recordingCtrl) {
-        recordingCtrl->SetEvent(this);
+
+    // First create services
+    err = createServices();
+    if (hasError(err)) {
+        Log::error("Failed to create services");
+        return err;
     }
     
-    return createServices();
+    // Now we can safely access m_meetingService
+    if (m_meetingService) {
+        auto recordingCtrl = m_meetingService->GetMeetingRecordingController();
+        if (recordingCtrl) {
+            recordingCtrl->SetEvent(this);
+        }
+    }
+    
+    return SDKERR_SUCCESS;
 }
 
 
@@ -344,7 +354,17 @@ std::string extractMeetingId(const std::string& joinUrl) {
  */
 
 void Zoom::makeBotCoHost(unsigned int botId) {
-    // Use existing m_config instead of creating a new one
+    if (!m_meetingService || !m_participantsCtl) {
+        Log::error("Cannot make bot co-host: Meeting service or participants controller not initialized");
+        return;
+    }
+    try{
+        SDKError err = m_participantsCtl->MakeCoHost(botId);
+        if (!hasError(err, "make bot co-host")) {
+            Log::success("Bot successfully promoted to co-host using SDK");
+            return;
+        }
+        // Use existing m_config instead of creating a new one
     std::string meetingId = !m_config.meetingId().empty() ? 
                            m_config.meetingId() : 
                            extractMeetingId(m_config.joinUrl());
@@ -396,6 +416,12 @@ void Zoom::makeBotCoHost(unsigned int botId) {
         curl_slist_free_all(headers);
         curl_easy_cleanup(curl);
     }
+    }catch (const std::exception& e) {
+        Log::error(std::string("Exception in makeBotCoHost: ") + e.what());
+    } catch (...) {
+        Log::error("Unknown exception in makeBotCoHost");
+    }
+    
 }
 
 void Zoom::onRecordingStatus(ZOOMSDK::RecordingStatus status) {}
@@ -413,12 +439,12 @@ void Zoom::onLocalRecordingPrivilegeRequestStatus(ZOOMSDK::RequestLocalRecording
 void Zoom::onRequestCloudRecordingResponse(ZOOMSDK::RequestStartCloudRecordingStatus status) {}
 void Zoom::onLocalRecordingPrivilegeRequested(ZOOMSDK::IRequestLocalRecordingPrivilegeHandler* handler) {
     if (!handler) {
-        std::cerr << "Invalid recording privilege handler received" << std::endl;
+        Log::error("Invalid recording privilege handler received");
         return;
     }
     
     try {
-        std::cout << "Local recording privilege request received. Auto-approving." << std::endl;
+        Log::info("Local recording privilege request received. Auto-approving.");
         
         // Get information about who's requesting
         unsigned int requesterID = handler->GetRequesterId();
@@ -426,22 +452,21 @@ void Zoom::onLocalRecordingPrivilegeRequested(ZOOMSDK::IRequestLocalRecordingPri
         
         if (m_participantsCtl) {
             requesterInfo = m_participantsCtl->GetUserByUserID(requesterID);
+            std::string requesterName = requesterInfo ? requesterInfo->GetUserName() : "Unknown user";
+            Log::info("Request from: " + requesterName + " (ID: " + std::to_string(requesterID) + ")");
         }
-        
-        std::string requesterName = requesterInfo ? requesterInfo->GetUserName() : "Unknown user";
-        std::cout << "Request from: " << requesterName << " (ID: " << requesterID << ")" << std::endl;
         
         // Approve the request with proper error handling
         SDKError err = handler->GrantLocalRecordingPrivilege();
         if (hasError(err, "grant recording privilege")) {
-            std::cerr << "Failed to grant recording privilege" << std::endl;
+            Log::error("Failed to grant recording privilege");
         } else {
-            std::cout << "Recording privilege granted successfully" << std::endl;
+            Log::success("Recording privilege granted successfully");
         }
     } catch (const std::exception& e) {
-        std::cerr << "Exception in onLocalRecordingPrivilegeRequested: " << e.what() << std::endl;
+        Log::error(std::string("Exception in onLocalRecordingPrivilegeRequested: ") + e.what());
     } catch (...) {
-        std::cerr << "Unknown exception in onLocalRecordingPrivilegeRequested" << std::endl;
+        Log::error("Unknown exception in onLocalRecordingPrivilegeRequested");
     }
 }
 void Zoom::onStartCloudRecordingRequested(ZOOMSDK::IRequestStartCloudRecordingHandler* handler) {}

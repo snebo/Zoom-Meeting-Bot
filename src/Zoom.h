@@ -90,7 +90,10 @@ class Zoom : public Singleton<Zoom>, public ZOOMSDK::IMeetingRecordingCtrlEvent
 
     function<void()> onJoin = [&]()
     {
-        if (!m_meetingService) return;
+        if (!m_meetingService) {
+            Log::error("Meeting service not initialized in onJoin");
+            return;
+        }
 
         auto *reminderController = m_meetingService->GetMeetingReminderController();
         if (reminderController)
