@@ -140,6 +140,10 @@ const string& Config::joinToken() const {
     return m_joinToken;
 }
 
+const string& Config::joinUrl() const {
+    return m_joinUrl;
+}
+
 const string& Config::meetingId() const {
     return m_meetingId;
 }
