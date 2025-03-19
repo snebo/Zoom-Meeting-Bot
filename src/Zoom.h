@@ -143,6 +143,7 @@ class Zoom : public Singleton<Zoom>, public ZOOMSDK::IMeetingRecordingCtrlEvent
             }
 
             string username = userInfo->GetUserName();
+            cout << "Participant ID: " << participantId << endl;
             cout << "Participant name: " << username << endl;
 
             if (userInfo->IsHost())
