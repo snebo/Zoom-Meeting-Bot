@@ -333,58 +333,96 @@ std::string extractMeetingId(const std::string& joinUrl) {
     return "";
 }
 
-void Zoom::makeBotCoHost(unsigned int botId) {
-    // Use existing m_config instead of creating a new one
-    std::string meetingId = !m_config.meetingId().empty() ? 
-                           m_config.meetingId() : 
-                           extractMeetingId(m_config.joinUrl());
+/*** Not using this since it would involve isntallnig curl and maaging headers
+ *   There is an sdk method, which is used below
+ *   I didn't want to risk breaknig the exisitng build
+ */
+
+// void Zoom::makeBotCoHost(unsigned int botId) {
+//     // Use existing m_config instead of creating a new one
+//     std::string meetingId = !m_config.meetingId().empty() ? 
+//                            m_config.meetingId() : 
+//                            extractMeetingId(m_config.joinUrl());
     
-    // Check if we have a valid OAuth token (not the joinToken)
-    std::string accessToken = m_config.oauthToken();  // Assume you add this method
-    if (accessToken.empty()) {
-        std::cerr << "OAuth token required for API operations" << std::endl;
+//     // Check if we have a valid OAuth token (not the joinToken)
+//     std::string accessToken = m_config.oauthToken();  // Assume you add this method
+//     if (accessToken.empty()) {
+//         std::cerr << "OAuth token required for API operations" << std::endl;
+//         return;
+//     }
+
+//     std::string url = "https://api.zoom.us/v2/meetings/" + meetingId + 
+//                      "/participants/" + std::to_string(botId) + "/role";
+
+//     // Create JSON payload
+//     std::string payload = R"({"role": "co-host"})";
+
+//     CURL *curl = curl_easy_init();
+//     if (curl) {
+//         struct curl_slist *headers = NULL;
+//         headers = curl_slist_append(headers, "Content-Type: application/json");
+//         headers = curl_slist_append(headers, ("Authorization: Bearer " + accessToken).c_str());
+
+//         curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
+//         curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
+//         curl_easy_setopt(curl, CURLOPT_POSTFIELDS, payload.c_str());
+        
+//         // Add these to capture the response
+//         std::string response;
+//         curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, 
+//                          [](char *ptr, size_t size, size_t nmemb, std::string *data) -> size_t {
+//                              data->append(ptr, size * nmemb);
+//                              return size * nmemb;
+//                          });
+//         curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
+
+//         long http_code = 0;
+//         CURLcode res = curl_easy_perform(curl);
+//         curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &http_code);
+        
+//         if (res != CURLE_OK) {
+//             std::cerr << "Failed to make bot co-host: " << curl_easy_strerror(res) << std::endl;
+//         } else if (http_code >= 400) {
+//             std::cerr << "API error: " << http_code << " Response: " << response << std::endl;
+//         } else {
+//             std::cout << "Bot successfully promoted to co-host." << std::endl;
+//         }
+
+//         curl_slist_free_all(headers);
+//         curl_easy_cleanup(curl);
+//     }
+// }
+void Zoom::makeBotCoHost(unsigned int botId)
+{
+    // Check if participantsCtl is available
+    if (!m_participantsCtl) {
+        std::cerr << "Participants controller not available" << std::endl;
         return;
     }
 
-    std::string url = "https://api.zoom.us/v2/meetings/" + meetingId + 
-                     "/participants/" + std::to_string(botId) + "/role";
-
-    // Create JSON payload
-    std::string payload = R"({"role": "co-host"})";
-
-    CURL *curl = curl_easy_init();
-    if (curl) {
-        struct curl_slist *headers = NULL;
-        headers = curl_slist_append(headers, "Content-Type: application/json");
-        headers = curl_slist_append(headers, ("Authorization: Bearer " + accessToken).c_str());
-
-        curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
-        curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
-        curl_easy_setopt(curl, CURLOPT_POSTFIELDS, payload.c_str());
+    // Attempt to make the bot co-host using SDK functions
+    SDKError err = m_participantsCtl->ChangeUserRole(botId, UserRole_CoHost);
+    if (hasError(err, "make bot co-host")) {
+        std::cerr << "Failed to make bot co-host. Attempting to request recording privileges..." << std::endl;
         
-        // Add these to capture the response
-        std::string response;
-        curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, 
-                         [](char *ptr, size_t size, size_t nmemb, std::string *data) -> size_t {
-                             data->append(ptr, size * nmemb);
-                             return size * nmemb;
-                         });
-        curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
-
-        long http_code = 0;
-        CURLcode res = curl_easy_perform(curl);
-        curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &http_code);
-        
-        if (res != CURLE_OK) {
-            std::cerr << "Failed to make bot co-host: " << curl_easy_strerror(res) << std::endl;
-        } else if (http_code >= 400) {
-            std::cerr << "API error: " << http_code << " Response: " << response << std::endl;
-        } else {
-            std::cout << "Bot successfully promoted to co-host." << std::endl;
+        // Request recording privileges instead
+        auto recordingCtrl = m_meetingService->GetMeetingRecordingController();
+        if (recordingCtrl) {
+            recordingCtrl->SetEvent(this);
+            err = recordingCtrl->RequestLocalRecordingPrivilege();
+            if (hasError(err, "request recording privileges")) {
+                std::cerr << "Failed to request recording privileges." << std::endl;
+            } else {
+                std::cout << "Recording privileges requested successfully." << std::endl;
+                // The recording will start in the onRecordPrivilegeChanged callback
+                // when privileges are granted
+            }
         }
-
-        curl_slist_free_all(headers);
-        curl_easy_cleanup(curl);
+    } else {
+        std::cout << "Bot successfully promoted to co-host." << std::endl;
+        
+        // Start recording immediately after becoming co-host
+        startRawRecording();
     }
 }
 
