@@ -143,8 +143,16 @@ class Zoom : public Singleton<Zoom>, public ZOOMSDK::IMeetingRecordingCtrlEvent
             }
 
             string username = userInfo->GetUserName();
-            cout << "Participant ID: " << participantId << endl;
-            cout << "Participant name: " << username << endl;
+
+            if (username == botName)
+            {
+                cout << "Bot found." << endl;
+                botId = participantId;
+            }else{
+                cout << "Participant ID: " << participantId << endl;
+                cout << "Participant name: " << username << endl;
+            }
+            
 
             if (userInfo->IsHost())
             {
@@ -158,11 +166,6 @@ class Zoom : public Singleton<Zoom>, public ZOOMSDK::IMeetingRecordingCtrlEvent
                         cerr << "Failed to request local recording privilege." << endl;
                     }
                 }
-            }
-            else if (username == botName)
-            {
-                cout << "Bot found." << endl;
-                botId = participantId;
             }
         }
 
