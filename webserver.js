@@ -134,15 +134,20 @@ class ZoomBotManager {
             if (oauth_token) {
                 const meetingId = meeting_id ? meeting_id : this.extractMeetingId(join_url);
                 console.log('meeting id: ', meetingId)
-                const response = await axios.get(`https://api.zoom.us/v2/meetings/${meetingId}/jointoken/local_recording`, {
-                    headers: {
-                        'Authorization': `Bearer ${oauth_token}`,
-                        'Content-Type': 'application/json'
-                    }
-                });
-                console.log("token response: ", response.data)
-                const localRecordingJoinToken = response.data.local_recording_join_token;
-                config['oauth-token'] = localRecordingJoinToken;
+                try {
+                    const response = await axios.get(`https://api.zoom.us/v2/meetings/${meetingId}/recording/local_join_token`, {
+                        headers: {
+                            'Authorization': `Bearer ${oauth_token}`,
+                            'Content-Type': 'application/json'
+                        }
+                    });
+                    console.log("token response: ", response.data);
+                    const localRecordingJoinToken = response.data.local_recording_join_token;
+                    config['oauth-token'] = localRecordingJoinToken;
+                } catch (apiError) {
+                    console.error('API request error:', apiError.response ? apiError.response.data : apiError.message);
+                    return res.status(500).json({ error: apiError.message });
+                }
             }
             config.RawAudio['file'] = `${display_name}_${new Date()}_audio_rec.pcm`;
 
