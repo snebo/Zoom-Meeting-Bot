@@ -90,101 +90,103 @@ class Zoom : public Singleton<Zoom>, public ZOOMSDK::IMeetingRecordingCtrlEvent
 
     function<void()> onJoin = [&]()
     {
+        // 1. Validate meeting service
         if (!m_meetingService) {
             Log::error("Meeting service not initialized in onJoin");
             return;
         }
 
+        // 2. Set up reminder controller
         auto *reminderController = m_meetingService->GetMeetingReminderController();
         if (reminderController)
             reminderController->SetEvent(new MeetingReminderEvent());
 
-        if (m_config.useRawRecording())
-        {
-            auto recordingCtrl = m_meetingService->GetMeetingRecordingController();
-            if (recordingCtrl)
-            {
-                auto recordingEvent = make_unique<MeetingRecordingCtrlEvent>([&](bool canRec)
-                {
-                    if (canRec)
-                        startRawRecording();
-                    else
-                        stopRawRecording();
-                });
-                recordingCtrl->SetEvent(recordingEvent.get());
-                startRawRecording();
-            }
-        }
-
+        // 3. Get participant controller
         m_participantsCtl = m_meetingService->GetMeetingParticipantsController();
-        if (!m_participantsCtl)
-        {
-            cerr << "Failed to get participants controller." << endl;
+        if (!m_participantsCtl) {
+            Log::error("Failed to get participants controller.");
             return;
         }
 
+        // 4. Get participants list
         IList<unsigned int> *participantsList = m_participantsCtl->GetParticipantsList();
-        if (!participantsList)
-        {
-            cerr << "Failed to retrieve participants list." << endl;
+        if (!participantsList) {
+            Log::error("Failed to retrieve participants list.");
             return;
         }
 
-        cout << "Total participants: " << participantsList->GetCount() << endl;
+        Log::info("Total participants: " + std::to_string(participantsList->GetCount()));
+        
+        // 5. Find bot and host
         unsigned int botId = 0;
+        unsigned int hostId = 0;
         string botName = m_config.displayName();
 
-        for (int i = 0; i < participantsList->GetCount(); ++i)
-        {
+        for (int i = 0; i < participantsList->GetCount(); ++i) {
             unsigned int participantId = participantsList->GetItem(i);
             IUserInfo *userInfo = m_participantsCtl->GetUserByUserID(participantId);
             
-            if (!userInfo)
-            {
-                cerr << "Failed to get user info for participant " << participantId << endl;
+            if (!userInfo) {
+                Log::error("Failed to get user info for participant " + std::to_string(participantId));
                 continue;
             }
 
             string username = userInfo->GetUserName();
 
-            if (username == botName)
-            {
-                cout << "Bot found." << endl;
+            // Identify bot
+            if (username == botName) {
+                Log::info("Bot found with ID: " + std::to_string(participantId));
                 botId = participantId;
-            }else{
-                cout << "Participant ID: " << participantId << endl;
-                cout << "Participant name: " << username << endl;
+            } else {
+                Log::info("Participant ID: " + std::to_string(participantId));
+                Log::info("Participant: " + username );
             }
 
+            // Identify host
+            if (userInfo->IsHost()) {
+                Log::info("Host found User: " username);
+                hostId = participantId;
+            }
+        }
 
-            if (userInfo->IsHost())
-            {
-                if (botId){
-                    makeBotCoHost(botId); // elevate the bot if a host is found
-                }
-                
-                cout << "Recording request sent to host." << endl;
-                auto recordingCtrl = m_meetingService->GetMeetingRecordingController();
-                // if (recordingCtrl)
-                // {
-                //     recordingCtrl->SetEvent(this);
-                //     ZOOMSDK::SDKError err = recordingCtrl->RequestLocalRecordingPrivilege();
-                //     if (err != SDKERR_SUCCESS)
-                //     {
-                //         cerr << "Failed to request local recording privilege., error: " << err << endl;
-                //     }
-                // }
-                if (recordingCtrl) {
-                    // Set this class as the event handler (since it implements IMeetingRecordingCtrlEvent)
-                    recordingCtrl->SetEvent(this);
+        // 6. Handle recording setup
+        auto recordingCtrl = m_meetingService->GetMeetingRecordingController();
+        if (recordingCtrl) {
+            // Set this class as the event handler
+            recordingCtrl->SetEvent(this);
+            
+            // Try different approaches to start recording
+            if (m_config.useRawRecording()) {
+                if (recordingCtrl->CanStartRawRecording() == SDKERR_SUCCESS) {
+                    // We already have permission, start recording
+                    Log::info("We have recording permission, starting recording...");
+                    startRawRecording();
+                } else if (m_config.zak().empty()) {
+                    // No ZAK token, try to request permission or become co-host
+                    Log::info("No recording permission, trying to obtain it...");
                     
-                    // Try to start recording if we already have permission
-                    if (recordingCtrl->CanStartRawRecording() == SDKERR_SUCCESS) {
-                        startRawRecording();
+                    // If we found the host and our bot, try to become co-host
+                    if (hostId && botId) {
+                        Log::info("Attempting to make bot co-host to gain recording permission");
+                        SDKError err = m_participantsCtl->AssignCoHost(botId, true);
+                        if (hasError(err, "make bot co-host")) {
+                            // Failed to make co-host, request recording permission
+                            Log::info("Failed to make bot co-host, requesting recording permission");
+                            recordingCtrl->RequestLocalRecordingPrivilege();
+                        } else {
+                            // Successfully made co-host, try recording again
+                            Log::success("Bot is now co-host, trying to start recording");
+                            startRawRecording();
+                        }
                     } else {
-                        // Request permission
+                        // No host found or bot not found, just request permission
+                        Log::info("Requesting recording permission from host");
                         recordingCtrl->RequestLocalRecordingPrivilege();
                     }
+                } else {
+                    // We have a ZAK token, try starting recording directly
+                    Log::info("Using ZAK token to start recording");
+                    startRawRecording();
                 }
             }
         }

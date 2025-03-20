@@ -359,7 +359,7 @@ void Zoom::makeBotCoHost(unsigned int botId) {
         return;
     }
     try{
-        SDKError err = m_participantsCtl->MakeCoHost(botId);
+        SDKError err = m_participantsCtl->AssignCoHost(botId);
         if (!hasError(err, "make bot co-host")) {
             Log::success("Bot successfully promoted to co-host using SDK");
             return;
