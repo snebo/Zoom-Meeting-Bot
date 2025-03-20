@@ -163,6 +163,7 @@ class ZoomBotManager {
                 const meetingId = meeting_id ? meeting_id : this.extractMeetingId(join_url);
                 console.log('meeting id: ', meetingId)
                 try {
+                    console.log("token", this.getAccessToken(oauth_token));
                     const response = await axios.get(`https://api.zoom.us/v2/meetings/${meetingId}/jointoken/local_recording`, {
                         headers: {
                             'Authorization': `Bearer ${oauth_token}`,
