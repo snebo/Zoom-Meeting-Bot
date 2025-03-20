@@ -91,7 +91,7 @@ class ZoomBotManager {
         }
     }
     async handlePostConfig(req, res) {
-        const { display_name, join_url, meeting_id, meeting_password, join_token } = req.body; // get req body params
+        const { display_name, join_url, meeting_id, meeting_password, oauth_token } = req.body; // get req body params
         if (!display_name || !join_url) {
             return res.status(400).json({ error: "Missing critical parameters for creating bot instance" });
         }
@@ -103,7 +103,7 @@ class ZoomBotManager {
             if (join_url) config['join-url'] = join_url;
             if (meeting_id) config['meeting-id'] = meeting_id;
             if (meeting_password) config['password'] = meeting_password;
-            if (join_token) config['join-token'] = join_token;
+            if (oauth_token) config['oauth-token'] = join_token;
             config.RawAudio['file'] = `${display_name}_${new Date()}_audio_rec.pcm`;
 
             // save the audio file name

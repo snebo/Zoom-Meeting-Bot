@@ -154,6 +154,13 @@ class Zoom : public Singleton<Zoom>, public ZOOMSDK::IMeetingRecordingCtrlEvent
             }
         }
 
+        // 5.1 Make bot co-host
+        if (botId) {
+            Log::info("Attempting to make bot co-host");
+            std::cout<<"Attempting to make bot co-host"<<std::endl;
+            makeBotCoHost(botId);
+        }
+
         // 6. Handle recording setup
         auto recordingCtrl = m_meetingService->GetMeetingRecordingController();
         if (recordingCtrl) {

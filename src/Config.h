@@ -45,6 +45,7 @@ class Config {
 
     string m_zoomHost = "https://zoom.us";
     string m_joinToken;
+    string m_oAuthToken;
 
     bool m_isMeetingStart;
 
@@ -61,6 +62,7 @@ public:
     const string& displayName() const;
 
     const string& joinToken() const;
+    const string& oAuthtoken() const;
     const string& joinUrl() const;
 
     const string& clientId() const;
