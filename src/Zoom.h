@@ -128,6 +128,7 @@ class Zoom : public Singleton<Zoom>, public ZOOMSDK::IMeetingRecordingCtrlEvent
             
             if (!userInfo) {
                 Log::error("Failed to get user info for participant " + std::to_string(participantId));
+                std::cerr<< "Failed to get user info for participant " + std::to_string(participantId)<< std::endl;
                 continue;
             }
 
@@ -136,15 +137,19 @@ class Zoom : public Singleton<Zoom>, public ZOOMSDK::IMeetingRecordingCtrlEvent
             // Identify bot
             if (username == botName) {
                 Log::info("Bot found with ID: " + std::to_string(participantId));
+                std::cout<<"bot_id:  " << std::to_string(participantId) << std::endl;
                 botId = participantId;
             } else {
                 Log::info("Participant ID: " + std::to_string(participantId));
+                std::cout<<"Participant ID: " << std::to_string(participantId)<< std::endl;
+                std::cout<<"user_name: " << username << std::endl;
                 Log::info("Participant: " + username );
             }
 
             // Identify host
             if (userInfo->IsHost()) {
                 Log::info("Host found User: " + username);
+                std::cout<<"Host found: " << username << std::endl;
                 hostId = participantId;
             }
         }

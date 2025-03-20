@@ -474,6 +474,12 @@ class ZoomBotManager {
         }
     }
     saveCaptionData(containerName, transcript) {
+        // check if container is defined
+        if (!this.meetingInfo[containerName]) {
+            console.error("No users were found in the meeting")
+            return;
+        }
+
         console.log('saving transcript')
         if (!this.meetingInfo[containerName].captions) {
             this.meetingInfo[containerName].captions = [];
