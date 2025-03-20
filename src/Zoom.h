@@ -160,22 +160,27 @@ class Zoom : public Singleton<Zoom>, public ZOOMSDK::IMeetingRecordingCtrlEvent
                 if (recordingCtrl->CanStartRawRecording() == SDKERR_SUCCESS) {
                     // We already have permission, start recording
                     Log::info("We have recording permission, starting recording...");
+                    std::cout<<"e have recording permission, starting recording..."<<std::endl;
                     startRawRecording();
                 } else if (m_config.zak().empty()) {
                     // No ZAK token, try to request permission or become co-host
                     Log::info("No recording permission, trying to obtain it...");
+                    std::cerr<<"No recording permission, trying to obtain it..."<<std::endl;
                     
                     // If we found the host and our bot, try to become co-host
                     if (hostId && botId) {
                         Log::info("Attempting to make bot co-host to gain recording permission");
+                        std::cout<<"Attempting to make bot co-host to gain recording permission"<<std::endl;
                         SDKError err = m_participantsCtl->AssignCoHost(botId);
                         if (hasError(err, "make bot co-host")) {
                             // Failed to make co-host, request recording permission
                             Log::info("Failed to make bot co-host, requesting recording permission");
+                            std::cerr<< "Failed to make bot co-host, requesting recording permission" << std::endl;
                             recordingCtrl->RequestLocalRecordingPrivilege();
                         } else {
                             // Successfully made co-host, try recording again
                             Log::success("Bot is now co-host, trying to start recording");
+                            std::cout<<"Bot is now co-host, trying to start recording"<<std::endl;
                             startRawRecording();
                         }
                     } else {
@@ -186,6 +191,7 @@ class Zoom : public Singleton<Zoom>, public ZOOMSDK::IMeetingRecordingCtrlEvent
                 } else {
                     // We have a ZAK token, try starting recording directly
                     Log::info("Using ZAK token to start recording");
+                    std::cout<< "Using ZAK token to start recording"<< std::endl;
                     startRawRecording();
                 }
             }
