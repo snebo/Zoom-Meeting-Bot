@@ -103,7 +103,7 @@ class ZoomBotManager {
             if (join_url) config['join-url'] = join_url;
             if (meeting_id) config['meeting-id'] = meeting_id;
             if (meeting_password) config['password'] = meeting_password;
-            if (oauth_token) config['oauth-token'] = join_token;
+            if (oauth_token) config['oauth-token'] = oauth_token;
             config.RawAudio['file'] = `${display_name}_${new Date()}_audio_rec.pcm`;
 
             // save the audio file name
