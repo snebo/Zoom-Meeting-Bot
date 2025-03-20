@@ -372,7 +372,7 @@ void Zoom::makeBotCoHost(unsigned int botId) {
                         extractMeetingId(m_config.joinUrl());
 
         // Ensure we have an OAuth token
-        std::string accessToken = m_config.oauthToken();  // Ensure this returns the correct OAuth token
+        std::string accessToken = m_config.oAuthtoken();  // Ensure this returns the correct OAuth token
         if (accessToken.empty()) {
             std::cerr << "OAuth token required for API operations" << std::endl;
             return;
