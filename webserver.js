@@ -136,11 +136,10 @@ class ZoomBotManager {
             });
 
             // Send the response back to the client
-            res.json(response.data);
-            console.log(response.data)
+            return (response.data)
         } catch (error) {
             console.error('Error refreshing token:', error.response.data);
-            res.status(error.response.status).json(error.response.data);
+            return ''
         }
     }
     async handlePostConfig(req, res) {
