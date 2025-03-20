@@ -477,7 +477,7 @@ class ZoomBotManager {
         // check if container is defined
         if (!this.meetingInfo[containerName]) {
             console.error("No users were found in the meeting")
-            return;
+            this.meetingInfo[containerName] = {}; // creating an empty object in case participants don't register
         }
 
         console.log('saving transcript')
