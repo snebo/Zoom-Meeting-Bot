@@ -144,7 +144,7 @@ class Zoom : public Singleton<Zoom>, public ZOOMSDK::IMeetingRecordingCtrlEvent
 
             // Identify host
             if (userInfo->IsHost()) {
-                Log::info("Host found User: " username);
+                Log::info("Host found User: " + username);
                 hostId = participantId;
             }
         }
@@ -168,7 +168,7 @@ class Zoom : public Singleton<Zoom>, public ZOOMSDK::IMeetingRecordingCtrlEvent
                     // If we found the host and our bot, try to become co-host
                     if (hostId && botId) {
                         Log::info("Attempting to make bot co-host to gain recording permission");
-                        SDKError err = m_participantsCtl->AssignCoHost(botId, true);
+                        SDKError err = m_participantsCtl->AssignCoHost(botId);
                         if (hasError(err, "make bot co-host")) {
                             // Failed to make co-host, request recording permission
                             Log::info("Failed to make bot co-host, requesting recording permission");
