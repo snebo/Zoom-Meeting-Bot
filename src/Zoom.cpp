@@ -388,7 +388,8 @@ void Zoom::makeBotCoHost(unsigned int botId) {
         std::string payload = R"({"role": "co-host"})";
         std::string url = "https://api.zoom.us/v2/meetings/" + meetingId + 
                         "/participants/" + std::to_string(botId) + "/role";
-
+        // check the token
+        std::cout << "OAuth Token: " << accessToken << std::endl;
         CURL *curl = curl_easy_init();
         if (curl) {
             struct curl_slist *headers = NULL;
@@ -404,7 +405,7 @@ void Zoom::makeBotCoHost(unsigned int botId) {
             curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, 
                 [](char *ptr, size_t size, size_t nmemb, void *userdata) -> size_t {
                     std::string *data = static_cast<std::string*>(userdata);
-                    data->append(ptr, size * nmemb);
+                    if (data) data->append(ptr, size * nmemb);
                     return size * nmemb;
                 });
             curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
