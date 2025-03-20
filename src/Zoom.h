@@ -142,7 +142,7 @@ class Zoom : public Singleton<Zoom>, public ZOOMSDK::IMeetingRecordingCtrlEvent
             } else {
                 Log::info("Participant ID: " + std::to_string(participantId));
                 std::cout<<"Participant ID: " << std::to_string(participantId)<< std::endl;
-                std::cout<<"user_name: " << username << std::endl;
+                std::cout<<"Participant name: "<< username << std::endl;
                 Log::info("Participant: " + username );
             }
 
