@@ -83,6 +83,7 @@ class ZoomBotManager {
             const formatted_config = toml.parse(config)
             delete formatted_config['client-id']
             delete formatted_config['client-secret']
+            delete formatted_config['oauth-token']
             delete formatted_config['caption-output-path']
             delete formatted_config['participant-output-path']
             res.json(formatted_config);
