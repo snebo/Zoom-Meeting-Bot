@@ -8,6 +8,7 @@ const { spawn } = require('child_process') // stream docker log to console
 const WebSocket = require('ws')
 const { getFile, audioFilePath, convertPcmToWav, transcribeAudio } = require('./audio-handler')
 const rateLimit = require('express-rate-limit');
+const { default: axios } = require('axios');
 // const { EncryptionManager } = require('./encryption-manager');
 
 const CONFIG_PATH = path.join(__dirname, 'config.toml') // path to config file
@@ -90,12 +91,38 @@ class ZoomBotManager {
             res.status(500).json({ error: "Unable to read config file" });
         }
     }
+    extractMeetingId(joinUrl) {
+        // Find the last slash position
+        const lastSlashPos = joinUrl.lastIndexOf('/');
+        if (lastSlashPos !== -1) {
+            // Extract the meeting ID
+            let meetingId = joinUrl.substring(lastSlashPos + 1);
+
+            // Find the position of the query string
+            const queryPos = meetingId.indexOf('?');
+            if (queryPos !== -1) {
+                meetingId = meetingId.substring(0, queryPos);
+            }
+
+            // Remove trailing .1 if it exists
+            const dotIndex = meetingId.indexOf('.1');
+            if (dotIndex !== -1) {
+                meetingId = meetingId.substring(0, dotIndex);
+            }
+
+            return meetingId;
+        }
+        return "";
+    }
     async handlePostConfig(req, res) {
         const { display_name, join_url, meeting_id, meeting_password, oauth_token } = req.body; // get req body params
         if (!display_name || !join_url) {
             return res.status(400).json({ error: "Missing critical parameters for creating bot instance" });
         }
         try {
+
+
+
             const config = toml.parse(fs.readFileSync(CONFIG_PATH, 'utf-8')); // conert config to json
             // set new parameters in the 
             console.log(config)
@@ -103,7 +130,18 @@ class ZoomBotManager {
             if (join_url) config['join-url'] = join_url;
             if (meeting_id) config['meeting-id'] = meeting_id;
             if (meeting_password) config['password'] = meeting_password;
-            if (oauth_token) config['oauth-token'] = oauth_token;
+            if (oauth_token) {
+                const meetingId = meeting_id ? meeting_id : this.extractMeetingId(join_url);
+                const response = await axios.get(`https://api.zoom.us/v2/meetings/${meetingId}/recording/local_join_token`, {
+                    headers: {
+                        'Authorization': `Bearer ${oauthAccessToken}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+                console.log("token response: ", response.data)
+                const localRecordingJoinToken = response.data.local_recording_join_token;
+                config['oauth-token'] = localRecordingJoinToken;
+            }
             config.RawAudio['file'] = `${display_name}_${new Date()}_audio_rec.pcm`;
 
             // save the audio file name

@@ -93,6 +93,16 @@ SDKError Zoom::auth() {
     AuthContext ctx;
     ctx.jwt_token =  m_jwt.c_str();
 
+    std::string token = fetchLocalRecordingToken();
+    if (!token.empty()) {
+        m_config.setLocalRecordingToken(token); // Store token in config
+        Log::success("✅ Retrieved local recording token!");
+        std::cout << "✅ Retrieved local recording token!" << std::endl;
+    } else {
+        Log::error("⚠️ Failed to retrieve local recording token!");
+        std::cout << "⚠️ Failed to retrieve local recording token!" << std::endl;
+    }
+
     return m_authService->SDKAuth(ctx);
 }
 
@@ -116,6 +126,7 @@ SDKError Zoom::join() {
     auto mid = m_config.meetingId();
     auto password = m_config.password();
     auto displayName = m_config.displayName();
+    auto localRecordingToken = m_config.oAuthtoken();
 
 
     if (mid.empty()) {
@@ -154,6 +165,11 @@ SDKError Zoom::join() {
     if (!m_config.zak().empty()) {
         Log::success("used ZAK token");
         param.userZAK = m_config.zak().c_str();
+    }
+    if (!localRecordingToken.empty()){
+        Log::success("used local recording token");
+        std::cout << "used local recording token" << std::endl;
+        param.localRecordingToken = localRecordingToken.c_str();
     }
 
     if (!m_config.joinToken().empty()) {
@@ -448,6 +464,51 @@ void Zoom::onRecordPrivilegeChanged(bool bCanRec) {
         stopRawRecording();
     }
 }
+
+// get the token
+std::string Zoom::fetchLocalRecordingToken(){
+    std::string meetingId = m_config.meetingId();
+    std::string accessToken = m_config.oAuthtoken();
+
+    if(meetingId.empty() || accessToken.empty()) {
+        std::cout<< "Missing meetingId or accessToken" << std::endl;
+        return "";
+    }
+    std::string url = "https://api.zoom.us/v2/meetings/" + meetingId + "/recording/local_join_token";
+    CURL *curl = curl_easy_init();
+    if (!curl) return "";
+
+    std::string response;
+    struct curl_slist *headers = NULL;
+    headers = curl_slist_append(headers, "Content-Type: application/json");
+    headers = curl_slist_append(headers, ("Authorization: Bearer " + accessToken).c_str());
+
+    curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
+    curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
+    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, 
+        [](char *ptr, size_t size, size_t nmemb, void *userdata) -> size_t {
+            std::string *data = static_cast<std::string*>(userdata);
+            data->append(ptr, size * nmemb);
+            return size * nmemb;
+        });
+    curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
+    
+    CURLcode res = curl_easy_perform(curl);
+    long http_code = 0;
+    curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &http_code);
+    
+    curl_slist_free_all(headers);
+    curl_easy_cleanup(curl);
+
+    if (res != CURLE_OK || http_code >= 400) {
+        Log::error("Failed to fetch local recording token!");
+        return "";
+    }
+
+    // Parse JSON response (assuming you have a JSON parser)
+    return extractJsonValue(response, "local_recording_join_token");
+}
+
 void Zoom::onLocalRecordingPrivilegeRequestStatus(ZOOMSDK::RequestLocalRecordingStatus status) {}
 void Zoom::onRequestCloudRecordingResponse(ZOOMSDK::RequestStartCloudRecordingStatus status) {}
 void Zoom::onLocalRecordingPrivilegeRequested(ZOOMSDK::IRequestLocalRecordingPrivilegeHandler* handler) {
