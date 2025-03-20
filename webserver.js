@@ -117,6 +117,7 @@ class ZoomBotManager {
     }
     async getAccessToken(refresh) {
         const refreshToken = refresh;
+        console.log("refresh key: ", refreshToken)
         const clientId = process.env.ZOOM_CLIENT_ID;
         const clientSecret = process.env.ZOOM_CLIENT_SECRET;
 
@@ -124,14 +125,13 @@ class ZoomBotManager {
         const authHeader = 'Basic ' + Buffer.from(`${clientId}:${clientSecret}`).toString('base64');
 
         try {
-            const response = await axios.post('https://zoom.us/oauth/token', null, {
+            const response = await axios.post('https://zoom.us/oauth/token', new URLSearchParams({
+                grant_type: 'refresh_token',
+                refresh_token: refreshToken
+            }).toString(), {
                 headers: {
                     'Authorization': authHeader,
                     'Content-Type': 'application/x-www-form-urlencoded'
-                },
-                params: {
-                    grant_type: 'refresh_token',
-                    refresh_token: refreshToken
                 }
             });
 
