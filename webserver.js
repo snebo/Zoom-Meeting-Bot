@@ -70,6 +70,32 @@ class ZoomBotManager {
         // meeting informationn endpoints
         this.app.get('/meeting/:meetingId/data', this.handleGetMeetingData.bind(this));
         this.app.get('/meetings', this.handleGetActiveMeetings.bind(this));
+
+        // chage oauth token to get access token
+        this.app.get('/zoom/oauth/token', (req, res) => {
+            const { oauth_token } = req;
+            const redirect_uri = "https://test.qliphealth.com/app/clientsessions/receiveCallback";
+
+            const data = new URLSearchParams({
+                grant_type: 'authorization_code',
+                code: oauth_token,
+                redirect_uri: redirect_uri
+            })
+
+            try {
+                const response = axios.post('https://zoom.us/oauth/token', data, {
+                    headers: {
+                        'Authorization': `Basic ${Buffer.from(`${process.env.ZOOM_CLIENT_ID}:${process.env.ZOOM_CLIENT_SECRET}`).toString('base64')}`,
+                        'Content-Type': 'application/x-www-form-urlencoded'
+                    }
+                });
+                console.log(response.data);
+                res.json({ ok: true, data: response.data });
+            } catch (error) {
+                console.error("failed to fetch tokens");
+                res.status(500).json({ error: "Failed to fetch tokens" });
+            }
+        })
     }
     setupWebSocket() {
         // WebSocket server to receive data from the bot
