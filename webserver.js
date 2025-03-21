@@ -106,7 +106,8 @@ class ZoomBotManager {
             res.json({ ok: true, data: response.data });
         })
         this.app.get('/refresh-token', (req, res) => {
-            const token = req.query.token;
+            const { token } = req;
+            console.log("token", token);
             try {
                 const response = axios.post('https://zoom.us/oauth/token', null, {
                     params: {
