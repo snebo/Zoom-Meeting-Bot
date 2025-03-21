@@ -81,7 +81,7 @@ class ZoomBotManager {
                 code: oauth_token,
                 redirect_uri: redirect_uri
             })
-
+            console.log(data);
             try {
                 const response = axios.post('https://zoom.us/oauth/token', data, {
                     headers: {
