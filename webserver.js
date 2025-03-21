@@ -105,6 +105,24 @@ class ZoomBotManager {
             })
             res.json({ ok: true, data: response.data });
         })
+        this.app.get('/refresh-token', (req, res) => {
+            const token = req.query.token;
+            try {
+                const response = axios.post('https://zoom.us/oauth/token', null, {
+                    params: {
+                        grant_type: 'refresh_token',
+                        refresh_token: token
+                    },
+                    headers: {
+                        'Authorization': `Basic ${Buffer.from(`${process.env.ZOOM_CLIENT_ID}:${process.env.ZOOM_CLIENT_SECRET}`).toString('base64')}`,
+                    }
+                })
+                res.json({ ok: true, data: response.data });
+            } catch (error) {
+                console.error(error);
+            }
+
+        })
     }
 
     setupWebSocket() {
