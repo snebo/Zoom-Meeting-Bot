@@ -73,7 +73,7 @@ class ZoomBotManager {
 
         // chage oauth token to get access token
         this.app.get('/zoom/oauth/token', (req, res) => {
-            const { oauth_token } = req;
+            const { oauth_token } = req.body
             const redirect_uri = "https://test.qliphealth.com/app/clientsessions/receiveCallback";
 
             const data = new URLSearchParams({
@@ -97,7 +97,7 @@ class ZoomBotManager {
             }
         })
         this.app.get('/simple-request', (req, res) => {
-            const { access_tok } = req;
+            const { access_tok } = req.body
             const response = axios.get('https://api.zoom.us/v2/users/me', {
                 headers: {
                     "Authorization": "Brearer " + access_tok
@@ -105,8 +105,9 @@ class ZoomBotManager {
             })
             res.json({ ok: true, data: response.data });
         })
+
         this.app.get('/refresh-token', (req, res) => {
-            const { token } = req;
+            const { token } = req.body
             console.log("token", token);
             try {
                 const response = axios.post('https://zoom.us/oauth/token', null, {
