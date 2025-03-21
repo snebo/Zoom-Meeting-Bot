@@ -117,7 +117,7 @@ class ZoomBotManager {
                         'Authorization': `Basic ${Buffer.from(`${process.env.ZOOM_CLIENT_ID}:${process.env.ZOOM_CLIENT_SECRET}`).toString('base64')}`,
                     }
                 })
-                res.json({ ok: true, data: response });
+                res.json(response.data);
             } catch (error) {
                 console.error(error);
             }
