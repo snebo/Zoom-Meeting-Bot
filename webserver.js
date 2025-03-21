@@ -96,7 +96,17 @@ class ZoomBotManager {
                 res.status(500).json({ error: "Failed to fetch tokens" });
             }
         })
+        this.app.get('/simple-request', (req, res) => {
+            const { access_tok } = req;
+            const response = axios.get('https://api.zoom.us/v2/users/me', {
+                headers: {
+                    "Authorization": "Brearer " + access_tok
+                }
+            })
+            res.json({ ok: true, data: response.data });
+        })
     }
+
     setupWebSocket() {
         // WebSocket server to receive data from the bot
         this.wsServer = new WebSocket.Server({ port: 5001 });
