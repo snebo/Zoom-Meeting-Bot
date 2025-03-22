@@ -259,7 +259,7 @@ class ZoomBotManager {
         }
     }
     async handlePostConfig(req, res) {
-        const { display_name, join_url, meeting_id, meeting_password, oauth_token } = req.body; // get req body params
+        const { display_name, join_url, meeting_id, meeting_password, refresh_token } = req.body; // get req body params
         if (!display_name || !join_url) {
             return res.status(400).json({ error: "Missing critical parameters for creating bot instance" });
         }
@@ -274,18 +274,19 @@ class ZoomBotManager {
             if (join_url) config['join-url'] = join_url;
             if (meeting_id) config['meeting-id'] = meeting_id;
             if (meeting_password) config['password'] = meeting_password;
-            if (oauth_token) {
+            if (refresh_token) {
                 const meetingId = meeting_id ? meeting_id : this.extractMeetingId(join_url);
                 console.log('meeting id: ', meetingId)
                 try {
-                    console.log("token", this.getAccessToken(oauth_token));
+                    const tokens = await refreshZoomToken(refresh_token);
+                    console.log('access token: ', tokens.access_token);
                     const response = await axios.get(`https://api.zoom.us/v2/meetings/${meetingId}/jointoken/local_recording`, {
                         headers: {
-                            'Authorization': `Bearer ${oauth_token}`,
+                            'Authorization': `Bearer ${tokens.access_token}`,
                             'Content-Type': 'application/json'
                         }
                     });
-                    console.log("token response: ", response.data);
+                    console.log('local recording join token: ', response.data.local_recording_join_token || response.data)
                     const localRecordingJoinToken = response.data.local_recording_join_token;
                     config['oauth-token'] = localRecordingJoinToken;
                 } catch (apiError) {
