@@ -158,7 +158,7 @@ class ZoomBotManager {
 
         })
 
-        app.get('/refresh-zoom-token', async (req, res) => {
+        this.app.get('/refresh-zoom-token', async (req, res) => {
             try {
                 const { refresh_token } = req.body;
                 // Get new tokens
