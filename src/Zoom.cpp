@@ -165,11 +165,6 @@ SDKError Zoom::join() {
         Log::success("used ZAK token");
         param.userZAK = m_config.zak().c_str();
     }
-    if (!localRecordingToken.empty()){
-        Log::success("used local recording token");
-        std::cout << "used local recording token" << std::endl;
-        param.localRecordingToken = localRecordingToken.c_str();
-    }
 
     if (!m_config.joinToken().empty()) {
         Log::success("used App Privilege token");
