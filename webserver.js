@@ -162,7 +162,7 @@ class ZoomBotManager {
             try {
                 const { refresh_token } = req.body;
                 // Get new tokens
-                const tokens = await refreshZoomToken();
+                const tokens = await refreshZoomToken(refresh_token);
 
                 // Verify the new access token works
                 const userInfo = await verifyAccessToken(tokens.access_token);
