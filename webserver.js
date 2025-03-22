@@ -269,7 +269,7 @@ class ZoomBotManager {
 
             const config = toml.parse(fs.readFileSync(CONFIG_PATH, 'utf-8')); // conert config to json
             // set new parameters in the 
-            console.log(config)
+
             if (display_name) config['display-name'] = display_name;
             if (join_url) config['join-url'] = join_url;
             if (meeting_id) config['meeting-id'] = meeting_id;
@@ -295,9 +295,9 @@ class ZoomBotManager {
                 }
             }
             config.RawAudio['file'] = `${display_name}_${new Date()}_audio_rec.pcm`;
-
             // save the audio file name
             this.audioContainer = config.RawAudio['file']
+            console.log(config)
             // write the new file
             fs.writeFileSync(CONFIG_PATH, tomlify(config, { space: 2 }))
 
