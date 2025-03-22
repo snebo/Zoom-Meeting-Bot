@@ -167,10 +167,14 @@ class Zoom : public Singleton<Zoom>, public ZOOMSDK::IMeetingRecordingCtrlEvent
             // Set this class as the event handler
             recordingCtrl->SetEvent(this);
 
+            auto allow_err = recordingCtrl->AllowLocalRecording(botId);
+
             // trying this way instead
-            if(recordingCtrl->AllowLocalRecording(botId) == SDKERR_SUCCESS) {
+            if(allow_err == SDKERR_SUCCESS) {
                 Log::info("Local recording permission granted");
                 std::cout<<"Local recording permission granted"<<std::endl;
+            }else{
+                std::cout<<"Local recording permission not granted: "<< allow_err <<std::endl;
             }
             
             // Try different approaches to start recording
