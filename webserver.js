@@ -287,8 +287,8 @@ class ZoomBotManager {
                         }
                     });
                     console.log('local recording join token: ', response.data.local_recording_join_token || response.data)
-                    const localRecordingJoinToken = response.data.local_recording_join_token;
-                    config['oauth-token'] = localRecordingJoinToken;
+                    const localRecordingJoinToken = response.data.token;
+                    if (localRecordingJoinToken) config['oauth-token'] = localRecordingJoinToken;
                 } catch (apiError) {
                     console.error('API request error:', apiError.response ? apiError.response.data : apiError.message);
                     return res.status(500).json({ error: apiError.message });
