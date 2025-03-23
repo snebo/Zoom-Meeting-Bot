@@ -222,6 +222,8 @@ class ZoomBotManager {
             delete formatted_config['oauth-token']
             delete formatted_config['caption-output-path']
             delete formatted_config['participant-output-path']
+            delete formatted_config['zak']
+            delete formatted_config['oauth-token']
             res.json(formatted_config);
         } catch (err) {
             console.error(err);
