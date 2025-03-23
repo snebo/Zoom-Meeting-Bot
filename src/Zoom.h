@@ -163,60 +163,44 @@ class Zoom : public Singleton<Zoom>, public ZOOMSDK::IMeetingRecordingCtrlEvent
 
         // 6. Handle recording setup
         auto recordingCtrl = m_meetingService->GetMeetingRecordingController();
-        if (recordingCtrl) {
-            // Set this class as the event handler
-            recordingCtrl->SetEvent(this);
+        if(recordingCtrl){
+            recordingCtrl->SetEvent(this); // this class is event handler
+            std::string localRecordingToken = m_config.oAuthtoken();
 
-            auto allow_err = recordingCtrl->AllowLocalRecording(botId);
-
-            // trying this way instead
-            if(allow_err == SDKERR_SUCCESS) {
-                Log::info("Local recording permission granted");
-                std::cout<<"Local recording permission granted"<<std::endl;
-            }else{
-                std::cout<<"Local recording permission not granted: "<< allow_err <<std::endl;
-            }
+            recordingCtrl->AllowLocalRecording(botId); // only works if bot is cohost
             
-            // Try different approaches to start recording
-            if (m_config.useRawRecording()) {
-                if (recordingCtrl->CanStartRawRecording() == SDKERR_SUCCESS) {
-                    // We already have permission, start recording
-                    Log::info("We have recording permission, starting recording...");
-                    std::cout<<"e have recording permission, starting recording..."<<std::endl;
+            SDKError canRecord = recordingCtrl->CanStartRawRecording();
+            if (canRecord == SDKERR_SUCCESS) {
+                std::cout << "Bot alreadypermission." << std::endl;
+                startRawRecording();
+            }else{
+                std::cout << "Bot does not have permission." << std::endl;
+                std::cout << "requesting Permissions from host.."<< std::endl;
+                SDKError requestErr = recordingCtrl->RequestLocalRecordingPrivilege();
+                if (requestErr == SDKERR_SUCCESS) {
+                    std::cout << "Successfully requested local recording privilege" << std::endl;
                     startRawRecording();
-                } else if (m_config.zak().empty()) {
-                    // No ZAK token, try to request permission or become co-host
-                    Log::info("No recording permission, trying to obtain it...");
-                    std::cerr<<"No recording permission, trying to obtain it..."<<std::endl;
-                    
-                    // If we found the host and our bot, try to become co-host
-                    if (hostId && botId) {
-                        Log::info("Attempting to make bot co-host to gain recording permission");
-                        std::cout<<"Attempting to make bot co-host to gain recording permission"<<std::endl;
-                        SDKError err = m_participantsCtl->AssignCoHost(botId);
-                        if (hasError(err, "make bot co-host")) {
-                            // Failed to make co-host, request recording permission
-                            Log::info("Failed to make bot co-host, requesting recording permission");
-                            std::cerr<< "Failed to make bot co-host, requesting recording permission" << std::endl;
-                            recordingCtrl->RequestLocalRecordingPrivilege();
-                        } else {
-                            // Successfully made co-host, try recording again
-                            Log::success("Bot is now co-host, trying to start recording");
-                            std::cout<<"Bot is now co-host, trying to start recording"<<std::endl;
-                            startRawRecording();
-                        }
-                    } else {
-                        // No host found or bot not found, just request permission
-                        Log::info("Requesting recording permission from host");
-                        recordingCtrl->RequestLocalRecordingPrivilege();
-                    }
-                } else {
-                    // We have a ZAK token, try starting recording directly
-                    Log::info("Using ZAK token to start recording");
-                    std::cout<< "Using ZAK token to start recording"<< std::endl;
-                    startRawRecording();
+                }else{
+                    std::cerr << "Failed to request local recording privilege" << std::endl;
                 }
+
             }
+
+            // can the user start recording
+
+            // SDKError tokenErr = recordingCtrl->SetLocalRecordingToken(localRecordingToken.c_str());
+            // if (hasError(tokenErr, "set local recording token")) {
+            //     std::cerr << "Failed to set local recording token" << std::endl;
+            // }else{
+            //     std::cout << "Successfully set local recording token" << std::endl;
+
+            //     SDKError recordErr = startRawRecording();
+            //     if (hasError(recordErr, "start raw recording")) {
+            //         std::cerr << "Failed to start raw recording" << std::endl;
+            //     }else{
+            //         std::cout << "Successfully started raw recording" << std::endl;
+            //     }
+            // }
         }
     };
 
