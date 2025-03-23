@@ -80,6 +80,26 @@ async function verifyAccessToken(accessToken) {
     }
 }
 
+async function getZakToken(accessToken) {
+    try {
+        const respones = await axios({
+            method: 'get',
+            url: 'https://api.zoom.us/v2/users/me/token?type=zak',
+            headers: {
+                "Authorization": `Bearer ${accessToken}`,
+            }
+        })
+
+        if (respones.data.token) {
+            return respones.data.token
+        }
+        return ''
+    } catch (error) {
+        console.error('Token verification failed:', error.response?.data || error.message);
+        throw error;
+    }
+}
+
 
 class ZoomBotManager {
     constructor() {
@@ -280,6 +300,11 @@ class ZoomBotManager {
                 try {
                     const tokens = await refreshZoomToken(refresh_token);
                     console.log('access token: ', tokens.access_token);
+
+                    const zak_token = await getZakToken(tokens.access_token)
+                    if (!(zak_token === '')) tokens.zak_token = zak_token;
+                    console.log('zak token: ', tokens.zak_token);
+
                     const response = await axios.get(`https://api.zoom.us/v2/meetings/${meetingId}/jointoken/local_recording`, {
                         headers: {
                             'Authorization': `Bearer ${tokens.access_token}`,
@@ -289,6 +314,7 @@ class ZoomBotManager {
                     console.log('local recording join token: ', response.data.local_recording_join_token || response.data)
                     const localRecordingJoinToken = response.data.token;
                     if (localRecordingJoinToken) config['oauth-token'] = localRecordingJoinToken;
+                    if (tokens.zak_token) config['zak'] = tokens.zak_token;
                 } catch (apiError) {
                     console.error('API request error:', apiError.response ? apiError.response.data : apiError.message);
                     return res.status(500).json({ error: apiError.message });
