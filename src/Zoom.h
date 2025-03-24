@@ -76,7 +76,6 @@ class Zoom : public Singleton<Zoom>, public ZOOMSDK::IMeetingRecordingCtrlEvent
 
     SDKError createServices();
     void generateJWT(const string &key, const string &secret);
-    void makeBotCoHost(unsigned int botId);
 
     function<void()> onAuth = [&]()
     {
@@ -154,24 +153,16 @@ class Zoom : public Singleton<Zoom>, public ZOOMSDK::IMeetingRecordingCtrlEvent
             }
         }
 
-        // 5.1 Make bot co-host
-        if (botId) {
-            Log::info("Attempting to make bot co-host");
-            std::cout<<"Attempting to make bot co-host"<<std::endl;
-            makeBotCoHost(botId);
-        }
-
         // 6. Handle recording setup
         auto recordingCtrl = m_meetingService->GetMeetingRecordingController();
         if(recordingCtrl){
             recordingCtrl->SetEvent(this); // this class is event handler
             std::string localRecordingToken = m_config.oAuthtoken();
-
-            recordingCtrl->AllowLocalRecording(botId); // only works if bot is cohost
+            recordingCtrl->AllowLocalRecording(botId);
             
             SDKError canRecord = recordingCtrl->CanStartRawRecording();
             if (canRecord == SDKERR_SUCCESS) {
-                std::cout << "Bot alreadypermission." << std::endl;
+                std::cout << "Bot already has permission." << std::endl;
                 startRawRecording();
             }else{
                 std::cout << "Bot does not have permission." << std::endl;
@@ -185,22 +176,6 @@ class Zoom : public Singleton<Zoom>, public ZOOMSDK::IMeetingRecordingCtrlEvent
                 }
 
             }
-
-            // can the user start recording
-
-            // SDKError tokenErr = recordingCtrl->SetLocalRecordingToken(localRecordingToken.c_str());
-            // if (hasError(tokenErr, "set local recording token")) {
-            //     std::cerr << "Failed to set local recording token" << std::endl;
-            // }else{
-            //     std::cout << "Successfully set local recording token" << std::endl;
-
-            //     SDKError recordErr = startRawRecording();
-            //     if (hasError(recordErr, "start raw recording")) {
-            //         std::cerr << "Failed to start raw recording" << std::endl;
-            //     }else{
-            //         std::cout << "Successfully started raw recording" << std::endl;
-            //     }
-            // }
         }
     };
 

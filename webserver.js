@@ -60,26 +60,6 @@ async function refreshZoomToken(REFRESH_TOKEN) {
     }
 }
 
-async function verifyAccessToken(accessToken) {
-    try {
-        // Make a request to the Zoom API to get user info (a simple endpoint to test)
-        const response = await axios({
-            method: 'get',
-            url: 'https://api.zoom.us/v2/users/me',
-            headers: {
-                'Authorization': `Bearer ${accessToken}`,
-                'Content-Type': 'application/json'
-            }
-        });
-
-        console.log('Token verification successful');
-        return response.data;
-    } catch (error) {
-        console.error('Token verification failed:', error.response?.data || error.message);
-        throw error;
-    }
-}
-
 async function getZakToken(accessToken) {
     try {
         const respones = await axios({
@@ -147,64 +127,6 @@ class ZoomBotManager {
         // meeting informationn endpoints
         this.app.get('/meeting/:meetingId/data', this.handleGetMeetingData.bind(this));
         this.app.get('/meetings', this.handleGetActiveMeetings.bind(this));
-
-        this.app.get('/simple-request', (req, res) => {
-            const { access_tok } = req.body
-            const response = axios.get('https://api.zoom.us/v2/users/me', {
-                headers: {
-                    "Authorization": "Brearer " + access_tok
-                }
-            })
-            res.json({ ok: true, data: response.data });
-        })
-
-        this.app.get('/refresh-token', (req, res) => {
-            const { token } = req.body
-            console.log("token", token);
-            try {
-                const response = axios.post('https://zoom.us/oauth/token', null, {
-                    params: {
-                        grant_type: 'refresh_token',
-                        refresh_token: token
-                    },
-                    headers: {
-                        'Authorization': `Basic ${Buffer.from(`${process.env.ZOOM_CLIENT_ID}:${process.env.ZOOM_CLIENT_SECRET}`).toString('base64')}`,
-                    }
-                })
-                res.json(response.data);
-            } catch (error) {
-                console.error(error);
-            }
-
-        })
-
-        this.app.get('/refresh-zoom-token', async (req, res) => {
-            try {
-                const { refresh_token } = req.body;
-                // Get new tokens
-                const tokens = await refreshZoomToken(refresh_token);
-
-                // Verify the new access token works
-                const userInfo = await verifyAccessToken(tokens.access_token);
-
-                // Return success response
-                res.json({
-                    success: true,
-                    message: 'Token refreshed and verified successfully',
-                    tokens: {
-                        accessToken: tokens.access_token,
-                        expiresIn: tokens.expires_in
-                    },
-                    userInfo
-                });
-            } catch (error) {
-                res.status(500).json({
-                    success: false,
-                    message: 'Failed to refresh or verify token',
-                    error: error.response?.data || error.message
-                });
-            }
-        });
     }
 
     setupWebSocket() {
