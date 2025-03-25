@@ -70,9 +70,21 @@ build() {
 
   # Build the Source Code
   cmake --build "$BUILD"
+
+   # ADDED: Explicitly ensure the binary is executable
+  BINARY="./$BUILD/zoomsdk"
+  if [[ ! -x "$BINARY" ]]; then
+    echo "Making $BINARY executable"
+    chmod +x "$BINARY"
+  fi
 }
 
 run() {
+   # Add error handling
+    if [[ ! -x ./"$BUILD"/zoomsdk ]]; then
+        echo "Error: zoomsdk binary is not executable"
+        exit 1
+    fi
     exec ./"$BUILD"/zoomsdk
 }
 
