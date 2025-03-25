@@ -77,6 +77,9 @@ ENV TINI_VERSION v0.19.0
 ADD https://github.com/krallin/tini/releases/download/${TINI_VERSION}/tini /tini
 RUN chmod +x /tini
 
+# added this line, because for some reason, i was getting permissions error while trying to run this
+RUN chmod +x /tmp/meeting-sdk-linux-sample/build/zoomsdk
+
 WORKDIR /opt
 
 FROM deps AS build
