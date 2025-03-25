@@ -50,6 +50,11 @@ build() {
     rm -rf "$BUILD"
   fi
 
+  if [[ "$(uname -a)" == *"Ubuntu 22.04"* ]]; then
+    echo "Running on AWS, setting LD_LIBRARY_PATH..."
+    export LD_LIBRARY_PATH=/usr/lib/x86_64-linux-gnu:$LD_LIBRARY_PATH
+  fi
+
   # Check compiler versions
   echo "Using GCC: $(gcc --version | head -n 1)"
   echo "Using G++: $(g++ --version | head -n 1)"
@@ -70,21 +75,9 @@ build() {
 
   # Build the Source Code
   cmake --build "$BUILD"
-
-   # ADDED: Explicitly ensure the binary is executable
-  BINARY="./$BUILD/zoomsdk"
-  if [[ ! -x "$BINARY" ]]; then
-    echo "Making $BINARY executable"
-    chmod +x "$BINARY"
-  fi
 }
 
 run() {
-   # Add error handling
-    if [[ ! -x ./"$BUILD"/zoomsdk ]]; then
-        echo "Error: zoomsdk binary is not executable"
-        exit 1
-    fi
     exec ./"$BUILD"/zoomsdk
 }
 
