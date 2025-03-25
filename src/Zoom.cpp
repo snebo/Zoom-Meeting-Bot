@@ -316,6 +316,52 @@ bool Zoom::hasError(const SDKError e, const string& action) {
     return isError;
 }
 
+void Zoom::onRecordingStatus(ZOOMSDK::RecordingStatus status) {}
+void Zoom::onCloudRecordingStatus(ZOOMSDK::RecordingStatus status) {}
+
+void Zoom::onRecordPrivilegeChanged(bool bCanRec) {
+     if (bCanRec) {
+        std::cout << "Recording permission granted." << std::endl;
+        startRawRecording();
+    } else {
+        std::cout << "Recording permission denied." << std::endl;
+        stopRawRecording();
+    }
+}
+void Zoom::onLocalRecordingPrivilegeRequestStatus(ZOOMSDK::RequestLocalRecordingStatus status) {}
+void Zoom::onRequestCloudRecordingResponse(ZOOMSDK::RequestStartCloudRecordingStatus status) {}
+void Zoom::onLocalRecordingPrivilegeRequested(ZOOMSDK::IRequestLocalRecordingPrivilegeHandler* handler) {
+    if (!handler) {
+        Log::error("Invalid recording privilege handler received");
+        return;
+    }
+    
+    try {
+        Log::info("Local recording privilege request received. Auto-approving.");
+        
+        // Get information about who's requesting
+        unsigned int requesterID = handler->GetRequesterId();
+        IUserInfo* requesterInfo = nullptr;
+        
+        if (m_participantsCtl) {
+            requesterInfo = m_participantsCtl->GetUserByUserID(requesterID);
+            std::string requesterName = requesterInfo ? requesterInfo->GetUserName() : "Unknown user";
+            Log::info("Request from: " + requesterName + " (ID: " + std::to_string(requesterID) + ")");
+        }
+        
+        // Approve the request with proper error handling
+        SDKError err = handler->GrantLocalRecordingPrivilege();
+        if (hasError(err, "grant recording privilege")) {
+            Log::error("Failed to grant recording privilege");
+        } else {
+            Log::success("Recording privilege granted successfully");
+        }
+    } catch (const std::exception& e) {
+        Log::error(std::string("Exception in onLocalRecordingPrivilegeRequested: ") + e.what());
+    } catch (...) {
+        Log::error("Unknown exception in onLocalRecordingPrivilegeRequested");
+    }
+}
 void Zoom::onStartCloudRecordingRequested(ZOOMSDK::IRequestStartCloudRecordingHandler* handler) {}
 void Zoom::onCloudRecordingStorageFull(time_t gracePeriodDate) {}
 void Zoom::onEnableAndStartSmartRecordingRequested(ZOOMSDK::IRequestEnableAndStartSmartRecordingHandler* handler) {}
