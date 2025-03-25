@@ -228,16 +228,6 @@ class ZoomBotManager {
                     const zak_token = await getZakToken(tokens.access_token)
                     if (!(zak_token === '')) tokens.zak_token = zak_token;
                     console.log('zak token: ', tokens.zak_token);
-
-                    const response = await axios.get(`https://api.zoom.us/v2/meetings/${meetingId}/jointoken/local_recording`, {
-                        headers: {
-                            'Authorization': `Bearer ${tokens.access_token}`,
-                            'Content-Type': 'application/json'
-                        }
-                    });
-                    console.log('local recording join token: ', response.data.local_recording_join_token || response.data)
-                    const localRecordingJoinToken = response.data.token;
-                    if (localRecordingJoinToken) config['oauth-token'] = localRecordingJoinToken;
                     if (tokens.zak_token) config['zak'] = tokens.zak_token;
                 } catch (apiError) {
                     console.error('API request error:', apiError.response ? apiError.response.data : apiError.message);
