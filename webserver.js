@@ -95,6 +95,8 @@ class ZoomBotManager {
     }
     setupExpress() {
         this.app.use(express.json());
+	// this.app.set('trust proxy', true); // Trust reverse proxy
+	this.app.set('trust proxy', ['loopback', 'linklocal', 'uniquelocal']);
 
         // Enable CORS for all origins
         this.app.use((req, res, next) => {
