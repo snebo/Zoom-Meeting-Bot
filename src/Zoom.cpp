@@ -52,13 +52,6 @@ SDKError Zoom::init() {
 
 
 SDKError Zoom::createServices() {
-    // create chat meeting services
-    auto err = CreateMeetingService(&m_meetingService);
-    if (hasError(err)) return err;
-
-    err = CreateSettingService(&m_settingService);
-    if (hasError(err)) return err;
-
     auto err = CreateMeetingService(&m_meetingService);
     if (hasError(err)) return err;
 
@@ -70,6 +63,11 @@ SDKError Zoom::createServices() {
 
     err = m_meetingService->SetEvent(meetingServiceEvent);
     if (hasError(err)) return err;
+
+    // Initialize the chat controller if meeting service is available
+    if (m_meetingService) {
+        m_chatController = m_meetingService->GetMeetingChatController();
+    }
 
     return CreateAuthService(&m_authService);
 }
@@ -310,18 +308,27 @@ SDKError Zoom::SendChatToUser(unsigned int receiverUserID, wchar_t* content) {
         return SDKERR_UNINITIALIZE;
     }
 
-    // Use the proper struct/class from the Zoom SDK
-    ZOOMSDK::SendChatItem chatItem;  // This name might need to be adjusted based on SDK documentation
-    chatItem.receiverID = receiverUserID;
-    chatItem.content = content;
+    // Create a chat message info object
+    ZOOMSDK::IChatMsgInfo* pChatMsgInfo = m_chatController->CreateChatMsgInfo();
+    if (!pChatMsgInfo) {
+        std::cerr << "Failed to create chat message info" << std::endl;
+        return SDKERR_UNINITIALIZE;
+    }
 
-    SDKError err = m_chatController->SendChatMsgTo(receiverUserID, content);  // Method name might need adjustment
+    // Set the message properties
+    pChatMsgInfo->SetReceiver(receiverUserID);
+    pChatMsgInfo->SetContent(content);
+
+    // Send the message
+    SDKError err = m_chatController->SendChatMsgTo(pChatMsgInfo);
     if (err != SDKERR_SUCCESS) {
         std::cerr << "Failed to send chat message to user => " << receiverUserID << " error: " << err << std::endl;
     } else {
         std::cout << "Chat message sent to user => " << receiverUserID << std::endl;
     }
 
+    // Clean up
+    m_chatController->DestroyMsgInfo(pChatMsgInfo);
     return err;
 }
 
