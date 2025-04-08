@@ -307,28 +307,33 @@ SDKError Zoom::SendChatToUser(unsigned int receiverUserID, wchar_t* content) {
         std::cerr << "Chat controller is null" << std::endl;
         return SDKERR_UNINITIALIZE;
     }
-
-    // Create a chat message info object
-    ZOOMSDK::IChatMsgInfo* pChatMsgInfo = m_chatController->CreateChatMsgInfo();
-    if (!pChatMsgInfo) {
-        std::cerr << "Failed to create chat message info" << std::endl;
+    
+    // Get the chat message builder
+    IChatMsgInfoBuilder* chatMsgBuilder = m_chatController->GetChatMessageBuilder();
+    if (!chatMsgBuilder) {
+        std::cerr << "Failed to get chat message builder" << std::endl;
         return SDKERR_UNINITIALIZE;
     }
-
-    // Set the message properties
-    pChatMsgInfo->SetReceiver(receiverUserID);
-    pChatMsgInfo->SetContent(content);
-
+    
+    // Build the chat message
+    chatMsgBuilder->SetReceiverUserId(receiverUserID);
+    chatMsgBuilder->SetContent(content);
+    
+    // Create the message
+    IChatMsgInfo* chatMsg = chatMsgBuilder->Build();
+    if (!chatMsg) {
+        std::cerr << "Failed to build chat message" << std::endl;
+        return SDKERR_UNINITIALIZE;
+    }
+    
     // Send the message
-    SDKError err = m_chatController->SendChatMsgTo(pChatMsgInfo);
+    SDKError err = m_chatController->SendChatMsgTo(chatMsg);
     if (err != SDKERR_SUCCESS) {
         std::cerr << "Failed to send chat message to user => " << receiverUserID << " error: " << err << std::endl;
     } else {
         std::cout << "Chat message sent to user => " << receiverUserID << std::endl;
     }
-
-    // Clean up
-    m_chatController->DestroyMsgInfo(pChatMsgInfo);
+    
     return err;
 }
 
