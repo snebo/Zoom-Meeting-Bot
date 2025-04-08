@@ -85,8 +85,7 @@ class Zoom : public Singleton<Zoom>, public ZOOMSDK::IMeetingRecordingCtrlEvent
         auto e = isMeetingStart() ? start() : join();
         string action = isMeetingStart() ? "start" : "join";
 
-        if (hasError(e, action + " a meeting"))
-            exit(e);
+        if (Zoom::hasError(e, action + " a meeting")){exit(e);}
     };
 
     function<void()> onJoin = [&]()
@@ -99,8 +98,9 @@ class Zoom : public Singleton<Zoom>, public ZOOMSDK::IMeetingRecordingCtrlEvent
 
         // 2. Set up reminder controller
         auto *reminderController = m_meetingService->GetMeetingReminderController();
-        if (reminderController)
+        if (reminderController){
             reminderController->SetEvent(new MeetingReminderEvent());
+        }
 
 
         // 3. Get participant controller
@@ -108,18 +108,18 @@ class Zoom : public Singleton<Zoom>, public ZOOMSDK::IMeetingRecordingCtrlEvent
         if (!m_participantsCtl) {
             Log::error("Failed to get participants controller.");
             return;
-        });
+        };
 
         // 4. Get participants list
         IList<unsigned int> *participantsList = m_participantsCtl->GetParticipantsList();
-        if (!participantsList) {
+        if(!participantsList) {
             Log::error("Failed to retrieve participants list.");
-            std::cout<<("Failed to retrieve participants list.");
+            std::cout<<("Failed to retrieve participants list.")<<:std::endl;
             return;
         }
 
         // chat controller 
-        m_chatController = m_meetingServce->GetMeetingChatController();
+        m_chatController = m_meetingService->GetMeetingChatController();
         if(!m_chatController){
             Log::error("Failed to get chat controller.");
             std::cout<<("Failed to get chat controller.");
