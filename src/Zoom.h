@@ -22,6 +22,9 @@
 #include "meeting_service_components/meeting_video_interface.h"
 #include "setting_service_interface.h"
 
+// Add this with your other includes in Zoom.h
+#include "meeting_service_components/meeting_chat_interface.h"
+
 #include "events/AuthServiceEvent.h"
 #include "events/MeetingServiceEvent.h"
 #include "events/MeetingReminderEvent.h"

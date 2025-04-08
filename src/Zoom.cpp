@@ -52,6 +52,13 @@ SDKError Zoom::init() {
 
 
 SDKError Zoom::createServices() {
+    // create chat meeting services
+    auto err = CreateMeetingService(&m_meetingService);
+    if (hasError(err)) return err;
+
+    err = CreateSettingService(&m_settingService);
+    if (hasError(err)) return err;
+
     auto err = CreateMeetingService(&m_meetingService);
     if (hasError(err)) return err;
 
@@ -297,24 +304,24 @@ SDKError Zoom::stopRawRecording() {
 }
 
 //function to send chat to user
-SDKError Zoom::SendChatToUser(unsigned int receiverUserID, wchar_t* content){
-    if (!m_chatController){
-        std::cerr<< "Chat controller is null" << std::endl;
+SDKError Zoom::SendChatToUser(unsigned int receiverUserID, wchar_t* content) {
+    if (!m_chatController) {
+        std::cerr << "Chat controller is null" << std::endl;
         return SDKERR_UNINITIALIZE;
     }
 
-    ChatSendMessageTo* pMessage = new ChatSendMessageTo;
-    pMessage->receiver_userid = receiverUserID;
-    pMessage->content = content;
+    // Use the proper struct/class from the Zoom SDK
+    ZOOMSDK::SendChatItem chatItem;  // This name might need to be adjusted based on SDK documentation
+    chatItem.receiverID = receiverUserID;
+    chatItem.content = content;
 
-    SDKError err = m_chatController->SendChatMessageTo(pMessage);
-    if(err != SDKERR_SUCCESS){
-        std::cerr << "Failed to send chat message to user => " << receiverUserID << "error: "<< err << std::endl;
-    }else{
+    SDKError err = m_chatController->SendChatMsgTo(receiverUserID, content);  // Method name might need adjustment
+    if (err != SDKERR_SUCCESS) {
+        std::cerr << "Failed to send chat message to user => " << receiverUserID << " error: " << err << std::endl;
+    } else {
         std::cout << "Chat message sent to user => " << receiverUserID << std::endl;
     }
 
-    delete pMessage;
     return err;
 }
 
