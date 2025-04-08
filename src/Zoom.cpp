@@ -315,14 +315,30 @@ SDKError Zoom::SendChatToUser(unsigned int receiverUserID, wchar_t* content) {
         return SDKERR_UNINITIALIZE;
     }
     
+    // Convert wchar_t* to char* (zchar_t*)
+    // First, get the length of the wide string
+    size_t contentLength = 0;
+    while (content[contentLength] != L'\0') contentLength++;
+    
+    // Allocate buffer for multibyte string (4 bytes per character should be more than enough)
+    char* mbContent = new char[contentLength * 4 + 1];
+    
+    // Convert from wide char to multibyte
+    #ifdef _WIN32
+        WideCharToMultiByte(CP_UTF8, 0, content, -1, mbContent, contentLength * 4, NULL, NULL);
+    #else
+        wcstombs(mbContent, content, contentLength * 4);
+    #endif
+    
     // Build the chat message
-    chatMsgBuilder->SetReceiverUserId(receiverUserID);
-    chatMsgBuilder->SetContent(content);
+    chatMsgBuilder->SetReceiver(receiverUserID);
+    chatMsgBuilder->SetContent(mbContent);
     
     // Create the message
     IChatMsgInfo* chatMsg = chatMsgBuilder->Build();
     if (!chatMsg) {
         std::cerr << "Failed to build chat message" << std::endl;
+        delete[] mbContent;
         return SDKERR_UNINITIALIZE;
     }
     
@@ -333,6 +349,9 @@ SDKError Zoom::SendChatToUser(unsigned int receiverUserID, wchar_t* content) {
     } else {
         std::cout << "Chat message sent to user => " << receiverUserID << std::endl;
     }
+    
+    // Clean up
+    delete[] mbContent;
     
     return err;
 }
