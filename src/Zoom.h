@@ -52,6 +52,8 @@ class Zoom : public Singleton<Zoom>, public ZOOMSDK::IMeetingRecordingCtrlEvent
     ISettingService *m_settingService = nullptr;
     IAuthService *m_authService = nullptr;
 
+    IMeetingChatController* m_chatController = nullptr;
+
     IZoomSDKRenderer *m_videoHelper = nullptr;
     ZoomSDKRendererDelegate *m_renderDelegate = nullptr;
 
@@ -100,18 +102,27 @@ class Zoom : public Singleton<Zoom>, public ZOOMSDK::IMeetingRecordingCtrlEvent
         if (reminderController)
             reminderController->SetEvent(new MeetingReminderEvent());
 
+
         // 3. Get participant controller
         m_participantsCtl = m_meetingService->GetMeetingParticipantsController();
         if (!m_participantsCtl) {
             Log::error("Failed to get participants controller.");
             return;
-        }
+        });
 
         // 4. Get participants list
         IList<unsigned int> *participantsList = m_participantsCtl->GetParticipantsList();
         if (!participantsList) {
             Log::error("Failed to retrieve participants list.");
             std::cout<<("Failed to retrieve participants list.");
+            return;
+        }
+
+        // chat controller 
+        m_chatController = m_meetingServce->GetMeetingChatController();
+        if(!m_chatController){
+            Log::error("Failed to get chat controller.");
+            std::cout<<("Failed to get chat controller.");
             return;
         }
 
@@ -151,6 +162,11 @@ class Zoom : public Singleton<Zoom>, public ZOOMSDK::IMeetingRecordingCtrlEvent
                 Log::info("Host found User: " + username);
                 std::cout<<"Host found: " << username << std::endl;
                 hostId = participantId;
+            }else{
+                // logic to send notice to current participant
+                //sample message
+                const std::wstring LEGAL_NOTICE = L"This meeting is being recorded by an automated Qlip bot. By staying in the meeting, you acknowledge this notice. Qlip complies with Zoom's Legal Notices policy.";
+                SendChatToUser(participantId, const_cast<wchar_t*>(LEGAL_NOTICE.c_str()));
             }
         }
 
@@ -193,6 +209,7 @@ public:
     SDKError clean();
     SDKError startRawRecording();
     SDKError stopRawRecording();
+    SDKError SendChatToUser(unsigned int recieverUserID, wchar_t* content);
     bool isMeetingStart();
     static bool hasError(SDKError e, const string &action = "");
 };

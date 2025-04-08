@@ -296,6 +296,28 @@ SDKError Zoom::stopRawRecording() {
     return err;
 }
 
+//function to send chat to user
+SDKError Zoom::SendChatToUser(unsigned int receiverUserID, wchar_t* content){
+    if (!m_chatController){
+        std::cerr<< "Chat controller is null" << std::endl;
+        return SDKERR_UNINITIALIZE;
+    }
+
+    ChatSendMessageTo* pMessage = new ChatSendMessageTo;
+    pMessage->receiver_userid = receiverUserID;
+    pMessage->content = content;
+
+    SDKError err = m_chatController->SendChatMessageTo(pMessage);
+    if(err != SDKERR_SUCCESS){
+        std::cerr << "Failed to send chat message to user => " << receiverUserID << "error: "<< err << std::endl;
+    }else{
+        std::cout << "Chat message sent to user => " << receiverUserID << std::endl;
+    }
+
+    delete pMessage;
+    return err
+}
+
 bool Zoom::isMeetingStart() {
     return m_config.isMeetingStart();
 }
