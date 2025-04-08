@@ -315,7 +315,7 @@ SDKError Zoom::SendChatToUser(unsigned int receiverUserID, wchar_t* content){
     }
 
     delete pMessage;
-    return err
+    return err;
 }
 
 bool Zoom::isMeetingStart() {

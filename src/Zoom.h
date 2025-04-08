@@ -114,7 +114,7 @@ class Zoom : public Singleton<Zoom>, public ZOOMSDK::IMeetingRecordingCtrlEvent
         IList<unsigned int> *participantsList = m_participantsCtl->GetParticipantsList();
         if(!participantsList) {
             Log::error("Failed to retrieve participants list.");
-            std::cout<<("Failed to retrieve participants list.")<<:std::endl;
+            std::cout<<("Failed to retrieve participants list.")<< std::endl;
             return;
         }
 
