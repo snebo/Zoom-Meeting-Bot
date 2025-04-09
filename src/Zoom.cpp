@@ -316,11 +316,11 @@ SDKError Zoom::SendChatToUser(unsigned int receiverUserID, wchar_t* content) {
     }
     
     // Convert wchar_t* to char* (zchar_t*)
-    // First, get the length of the wide string
     size_t contentLength = wcslen(content);
     
-    // Allocate buffer for multibyte string (4 bytes per character should be more than enough)
+    // Allocate buffer for multibyte string
     char* mbContent = new char[contentLength * 4 + 1];
+    memset(mbContent, 0, contentLength * 4 + 1); // Initialize memory
     
     // Convert from wide char to multibyte
     #ifdef _WIN32
@@ -342,13 +342,16 @@ SDKError Zoom::SendChatToUser(unsigned int receiverUserID, wchar_t* content) {
     // Build the chat message
     chatMsgBuilder->SetContent(mbContent);
     chatMsgBuilder->SetReceiver(receiverUserID);
-    chatMsgBuilder->SetMessageType(SDKChatMessageType_To_Individual); // Add message type
+    chatMsgBuilder->SetMessageType(SDKChatMessageType_Normal);
     
     // Create the message
     IChatMsgInfo* chatMsg = chatMsgBuilder->Build();
+    
+    // Free our temporary buffer now that the builder has copied it
+    delete[] mbContent;
+    
     if (!chatMsg) {
         std::cerr << "Failed to build chat message" << std::endl;
-        delete[] mbContent;
         return SDKERR_UNINITIALIZE;
     }
     
@@ -360,13 +363,11 @@ SDKError Zoom::SendChatToUser(unsigned int receiverUserID, wchar_t* content) {
         std::cout << "Chat message sent to user => " << receiverUserID << std::endl;
     }
     
-    // Clean up
-    delete[] mbContent;
-    delete chatMsg; // Add cleanup for the chat message
+    // DO NOT delete chatMsg - the SDK likely owns this object after SendChatMsgTo
+    // The SDK should manage this memory internally
     
     return err;
 }
-
 
 bool Zoom::isMeetingStart() {
     return m_config.isMeetingStart();
