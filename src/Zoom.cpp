@@ -304,41 +304,66 @@ SDKError Zoom::stopRawRecording() {
 //function to send chat to user
 SDKError Zoom::SendChatToUser(unsigned int receiverUserID, wchar_t* content) {
     if (!m_chatController) {
-        std::cerr << "Chat controller is null!" << std::endl;
+        std::cerr << "Chat controller is null" << std::endl;
         return SDKERR_UNINITIALIZE;
     }
-    // confirm is chats are available
-    const ChatStatus* chatStatus = m_chatController->GetChatStatus();
-    if (!chatStatus || !chatStatus->isChatToIndividualUserEnabled) {
-        std::cerr << "Private chat not allowed in this meeting." << std::endl;
-        return SDKERR_NO_PERMISSION;
-    }
-
-    // get the chat message builder
+    
+    // Get the chat message builder
     IChatMsgInfoBuilder* chatMsgBuilder = m_chatController->GetChatMessageBuilder();
     if (!chatMsgBuilder) {
         std::cerr << "Failed to get chat message builder" << std::endl;
         return SDKERR_UNINITIALIZE;
     }
-
+    
+    // Convert wchar_t* to char* (zchar_t*)
+    // First, get the length of the wide string
+    size_t contentLength = wcslen(content);
+    
+    // Allocate buffer for multibyte string (4 bytes per character should be more than enough)
+    char* mbContent = new char[contentLength * 4 + 1];
+    
+    // Convert from wide char to multibyte
+    #ifdef _WIN32
+        int result = WideCharToMultiByte(CP_UTF8, 0, content, -1, mbContent, contentLength * 4, NULL, NULL);
+        if (result == 0) {
+            std::cerr << "Failed to convert string encoding" << std::endl;
+            delete[] mbContent;
+            return SDKERR_UNKNOWN;
+        }
+    #else
+        size_t result = wcstombs(mbContent, content, contentLength * 4);
+        if (result == (size_t)-1) {
+            std::cerr << "Failed to convert string encoding" << std::endl;
+            delete[] mbContent;
+            return SDKERR_UNKNOWN;
+        }
+    #endif
+    
+    // Build the chat message
+    chatMsgBuilder->SetContent(mbContent);
     chatMsgBuilder->SetReceiver(receiverUserID);
-    chatMsgBuilder->SetContent(content);
-    chatMsgBuilder->SetMessageType(SDKChatMessageType_To_Individual);
-
+    chatMsgBuilder->SetMessageType(SDKChatMessageType_To_Individual); // Add message type
+    
+    // Create the message
     IChatMsgInfo* chatMsg = chatMsgBuilder->Build();
     if (!chatMsg) {
         std::cerr << "Failed to build chat message" << std::endl;
+        delete[] mbContent;
         return SDKERR_UNINITIALIZE;
     }
-
+    
+    // Send the message
     SDKError err = m_chatController->SendChatMsgTo(chatMsg);
     if (err != SDKERR_SUCCESS) {
-        std::cerr << "❌ Failed to send chat message to user " << receiverUserID << ", error: " << err << std::endl;
+        std::cerr << "Failed to send chat message to user => " << receiverUserID << " error: " << err << std::endl;
     } else {
-        std::cout << "✅ Chat message sent to user " << receiverUserID << std::endl;
+        std::cout << "Chat message sent to user => " << receiverUserID << std::endl;
     }
-    delete chatMsg; // clean up for chat message
-
+    
+    // Clean up
+    delete[] mbContent;
+    delete chatMsg; // Add cleanup for the chat message
+    
     return err;
 }
 
