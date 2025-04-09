@@ -342,7 +342,7 @@ SDKError Zoom::SendChatToUser(unsigned int receiverUserID, wchar_t* content) {
     // Build the chat message
     chatMsgBuilder->SetContent(mbContent);
     chatMsgBuilder->SetReceiver(receiverUserID);
-    chatMsgBuilder->SetMessageType(SDKChatMessageType_Normal);
+    chatMsgBuilder->SetMessageType(SDKChatMessageType_To_Individual);
     
     // Create the message
     IChatMsgInfo* chatMsg = chatMsgBuilder->Build();
