@@ -467,11 +467,14 @@ class ZoomBotManager {
         const dockerLogs = spawn("docker", ["compose", "logs", "-f"]);
 
         const pendingParticipant = {};
-        const logsDir = path.join(__dirname, "..", "out", "logs");
+        const logsDir = path.resolve(process.cwd(), "out", "logs");
         const logFilePath = path.join(logsDir, `${containerName}.log`);
 
         // Ensure the logs directory exists
-        fs.mkdirSync(logsDir, { recursive: true });
+        if (!fs.existsSync(logsDir)) {
+            fs.mkdirSync(logsDir, { recursive: true });
+            console.log(`📁 Created log directory at: ${logsDir}`);
+        }
 
         dockerLogs.stdout.on("data", async (logData) => {
             const logLines = logData.toString().trim().split("\n");
@@ -487,7 +490,11 @@ class ZoomBotManager {
                 }
 
                 // 🧾 Save the line to container-specific log file
-                fs.appendFileSync(logFilePath, logMessage + "\n");
+                try {
+                    fs.appendFileSync(logFilePath, logMessage + "\n");
+                } catch (err) {
+                    console.error("❌ Failed to write to log file:", err.message);
+                }
 
                 // 🏷 Extract container name from line (fallback to passed-in name)
                 const containerMatch = rawLine.match(/^(\S+)\s+\|/);
