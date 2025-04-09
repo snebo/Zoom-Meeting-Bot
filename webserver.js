@@ -95,8 +95,8 @@ class ZoomBotManager {
     }
     setupExpress() {
         this.app.use(express.json());
-	// this.app.set('trust proxy', true); // Trust reverse proxy
-	this.app.set('trust proxy', ['loopback', 'linklocal', 'uniquelocal']);
+        // this.app.set('trust proxy', true); // Trust reverse proxy
+        this.app.set('trust proxy', ['loopback', 'linklocal', 'uniquelocal']);
 
         // Enable CORS for all origins
         this.app.use((req, res, next) => {
@@ -459,64 +459,78 @@ class ZoomBotManager {
             });
         });
     }
+
     async monitorContainerLogs(containerName) {
         console.log(`📡 Streaming logs for container: ${containerName}`);
 
+        // Start docker compose log streaming
         const dockerLogs = spawn("docker", ["compose", "logs", "-f"]);
 
-        let pendingParticipant = {}; // Store ID before its name appears
+        const pendingParticipant = {};
+        const logsDir = path.join(__dirname, "..", "out", "logs");
+        const logFilePath = path.join(logsDir, `${containerName}.log`);
 
-        dockerLogs.stdout.on("data", (logData) => {
-            const logLines = logData.toString().trim().split("\n"); // Split logs into multiple lines
-            logLines.forEach(async (logMessage) => {
-                if (!logMessage.includes("| ⏳")) {
-                    console.log(logMessage); // ✅ Show logs in terminal
+        // Ensure the logs directory exists
+        fs.mkdirSync(logsDir, { recursive: true });
+
+        dockerLogs.stdout.on("data", async (logData) => {
+            const logLines = logData.toString().trim().split("\n");
+
+            for (const rawLine of logLines) {
+                // 🕒 Add a timestamp
+                const timestamp = new Date().toISOString();
+                const logMessage = `[${timestamp}] ${rawLine}`;
+
+                // 🖨️ Console output (skip spinner logs)
+                if (!rawLine.includes("| ⏳")) {
+                    console.log(logMessage);
                 }
 
-                // 🏷 Extract container name
-                const containerMatch = logMessage.match(/^(\S+)\s+\|/);
-                const detectedContainerName = containerMatch ? containerMatch[1].trim() : containerName;
+                // 🧾 Save the line to container-specific log file
+                fs.appendFileSync(logFilePath, logMessage + "\n");
 
-                // 🏷 Capture participant ID first, but don’t save yet
-                const participantIdMatch = logMessage.match(/Participant ID: (\d+)/);
+                // 🏷 Extract container name from line (fallback to passed-in name)
+                const containerMatch = rawLine.match(/^(\S+)\s+\|/);
+                const detectedContainer = containerMatch ? containerMatch[1].trim() : containerName;
+
+                // 🧠 Detect participant ID
+                const participantIdMatch = rawLine.match(/Participant ID: (\d+)/);
                 if (participantIdMatch) {
-                    pendingParticipant[detectedContainerName] = {
+                    pendingParticipant[detectedContainer] = {
                         id: participantIdMatch[1],
-                        name: null // Name will be assigned when found
+                        name: null
                     };
-                    return; // Wait for name to appear
+                    continue; // wait for name
                 }
 
-                // 🏷 If a name appears, pair it with the last ID & save
-                const participantNameMatch = logMessage.match(/Participant name: (.+)/);
-                if (participantNameMatch && pendingParticipant[detectedContainerName]?.id) {
+                // 🙋 Match name and save both
+                const participantNameMatch = rawLine.match(/Participant name: (.+)/);
+                if (participantNameMatch && pendingParticipant[detectedContainer]?.id) {
                     const participantName = participantNameMatch[1];
 
-                    console.log(`📌 Saving participant - ID: ${pendingParticipant[detectedContainerName].id}, Name: ${participantName} (Container: ${detectedContainerName})`);
-                    this.saveParticipantData(detectedContainerName, pendingParticipant[detectedContainerName].id, participantName);
+                    console.log(`📌 Saving participant - ID: ${pendingParticipant[detectedContainer].id}, Name: ${participantName} (Container: ${detectedContainer})`);
+                    this.saveParticipantData(detectedContainer, pendingParticipant[detectedContainer].id, participantName);
 
-                    delete pendingParticipant[detectedContainerName]; // Clear stored ID after saving
+                    delete pendingParticipant[detectedContainer]; // clean up
                 }
 
-                // 🛑 Stop container if meeting ends
-                if (logMessage.includes("✅ meeting ended")) {
-                    console.log(`🔴 Meeting ended detected for ${detectedContainerName}. Stopping container...`);
-                    this.stopDockerContainer(detectedContainerName);
+                // 🛑 Handle meeting ended
+                if (rawLine.includes("✅ meeting ended")) {
+                    console.log(`🔴 Meeting ended for ${detectedContainer}. Stopping container...`);
+                    this.stopDockerContainer(detectedContainer);
 
-                    // get the audio file
-                    const audiofile = await getFile(audioFilePath, this.audioContainer)
-                    // start the conversion of the audio file
-                    const audiofile2 = audiofile.replace(/\.pcm$/, '')
-                    await convertPcmToWav(audiofile, audiofile2)
-                    // start the transcription
+                    const audiofile = await getFile(audioFilePath, this.audioContainer);
+                    const audiofile2 = audiofile.replace(/\.pcm$/, '');
 
-                    // check if the file exists
-                    if (fs.existsSync(audiofile2 + '_0.wav')) {
-                        const transcript = await transcribeAudio(audiofile2 + '_0.wav')
-                        this.saveCaptionData(detectedContainerName, transcript)
+                    await convertPcmToWav(audiofile, audiofile2);
+
+                    const wavPath = audiofile2 + '_0.wav';
+                    if (fs.existsSync(wavPath)) {
+                        const transcript = await transcribeAudio(wavPath);
+                        this.saveCaptionData(detectedContainer, transcript);
                     }
                 }
-            });
+            }
         });
 
         dockerLogs.stderr.on("data", (logError) => this.logError(logError, "Error fetching logs"));

@@ -168,7 +168,7 @@ class Zoom : public Singleton<Zoom>, public ZOOMSDK::IMeetingRecordingCtrlEvent
             }else{
                 // logic to send notice to current participant
                 //sample message
-                const std::wstring LEGAL_NOTICE = L"This meeting is being recorded by an automated Qlip bot. By staying in the meeting, you acknowledge this notice. Qlip complies with Zoom's Legal Notices policy.";
+                const std::wstring LEGAL_NOTICE = L"This meeting is being recorded by Qlip, an automated bot. By remaining in the meeting, you acknowledge and consent to this recording. Qlip complies fully with Zoom's legal notices";
                 SendChatToUser(participantId, const_cast<wchar_t*>(LEGAL_NOTICE.c_str()));
             }
         }
