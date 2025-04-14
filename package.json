@@ -16,7 +16,7 @@
     "@zoom/appssdk": "^0.16.25",
     "axios": "^1.8.1",
     "crypto": "^1.0.1",
-    "dockerode": "^4.0.4",
+    "dockerode": "^4.0.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "express-rate-limit": "^7.5.0",

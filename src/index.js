@@ -2,10 +2,12 @@
 
 const express = require('express');
 const cors = require('cors');
-const routes = require('./routes/botRoutes.js');  //ort your routes from the botRoutes file
+const routes = require('./routes/botRoutes.js');  // import routes from botRoutes.js
 
 const app = express();
 app.use(express.json()); // for parsing application/json
+
+app.set('trust proxy', ['loopback', 'linklocal', 'uniquelocal']); // trust only local addresses
 
 // setup CORS
 app.use(cors({

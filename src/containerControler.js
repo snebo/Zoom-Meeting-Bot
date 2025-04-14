@@ -1,0 +1,188 @@
+const Docker = require('dockerode'); // preferring this over child processes
+const path = require('path')
+const fs = require('fs')
+
+const docker = new Docker();
+const cachedContiners = {};
+
+// start or reuse (same name) a container
+async function startContainer(container_name) {
+    console.log(`starting container (${container_name})...`)
+    // Check for existing container
+    const existing = await findContainerByName(container_name);
+    if (existing) {
+        console.log(`Found existing container: ${container_name}`);
+        const info = await existing.inspect();
+
+        if (info.State.Running) {
+            console.log(`Container ${container_name} is already running`);
+            return extractMetadata(info);
+        } else {
+            console.log(`Starting existing container: ${container_name}`);
+            await existing.start();
+            const updatedInfo = await existing.inspect();
+            return extractMetadata(updatedInfo);
+        }
+    }
+
+    // create a new container
+    console.log('creating a new container ...')
+    const envVars = [
+        `INSTANCE_ID=${container_name}`,
+    ];
+    const container = await docker.createContainer({
+        Image: 'zoom-bot',
+        name: container_name,
+        Tty: true,
+        AttachStdout: true,
+        AttachStderr: true,
+        Env: envVars,
+    });
+
+    await container.start();
+    console.log(`Container ${container_name} started`);
+    streamLogs(container, container_name);
+    console.log(`Container logs are being streamed to ${path.join(__dirname, '../../out/logs', `${container_name}.log`)}`);
+
+    const info = await container.inspect();
+    const metadata = extractMetadata(info);
+    cachedContiners[container_name] = metadata;
+
+    return metadata;
+}
+
+async function deleteContainer(name) {
+    const container = await findContainerByName(name);
+    if (!container) {
+        return ({ message: "container does not exist" })
+    }
+    const running = await isRunning(container);
+    if (running) {
+        throw new Error('container is still running ...')
+    }
+    await container.remove();
+    return ({ message: `container ${name} removed.` })
+}
+
+async function findContainerByName(name) {
+    const containers = await docker.listContainers({ all: true });
+    const match = containers.find(c => c.Names.includes(`/${name}`));
+    return match ? docker.getContainer(match.Id) : null;
+}
+
+function getLogs(name) {
+    const logPath = path.join(__dirname, '../../out/logs', `${name}.log`);
+    if (!fs.existsSync(logPath)) throw new Error('Log file not found');
+    return fs.readFileSync(logPath, 'utf-8')
+}
+
+async function isRunning(container) {
+    const data = await container.inspect();
+    return data.State.Running;
+}
+
+function extractMetadata(info) {
+    const name = info.Name.replace('/', '');
+    return {
+        name,
+        containerId: info.Id,
+        status: info.State.Status,
+        startTime: info.State.StartedAt,
+        logPath: `logs/${name}.log`,
+    };
+}
+
+function streamLogs(container, name) {
+    console.log(`Setting up log streaming for container ${name}...`);
+
+    // Create log directory if it doesn't exist
+    const logDir = path.join(__dirname, '../../out/logs');
+    if (!fs.existsSync(logDir)) {
+        fs.mkdirSync(logDir, { recursive: true });
+    }
+
+    const logPath = path.join(logDir, `${name}.log`);
+    const logStream = fs.createWriteStream(logPath, { flags: 'a' });
+
+    // Buffer to check for "meeting ended" text
+    let logBuffer = '';
+
+    container.logs(
+        { follow: true, stdout: true, stderr: true, since: 0 },
+        (err, stream) => {
+            if (err) {
+                return console.error(`Log error for ${name}:`, err.message);
+            }
+
+            // Store stream reference for later cleanup
+            container.logStream = stream;
+
+            stream.on('data', chunk => {
+                const logText = chunk.toString();
+
+                // Write to log file
+                logStream.write(logText);
+
+                // Add to buffer and check for "meeting ended"
+                logBuffer += logText;
+                if (logBuffer.includes("meeting ended")) {
+                    console.log(`🔚 Meeting ended detected in container ${name}`);
+                    handleMeetingEnded(container, name, logStream).catch(err => {
+                        console.error(`Error during meeting ended cleanup: ${err.message}`);
+                    });
+                }
+
+                // Keep buffer size manageable
+                if (logBuffer.length > 10000) {
+                    logBuffer = logBuffer.slice(-5000);
+                }
+            });
+
+            stream.on('end', () => {
+                console.log(`Log stream ended for container ${name}`);
+                logStream.end();
+            });
+        }
+    );
+}
+
+async function handleMeetingEnded(container, name, logStream) {
+    try {
+        console.log(`🧹 Performing cleanup after meeting ended for ${name}...`);
+
+        // 1. Close the log stream properly
+        if (container.logStream) {
+            container.logStream.destroy();
+            delete container.logStream;
+        }
+
+        // 2. Close the file write stream
+        if (logStream) {
+            logStream.end();
+        }
+
+        // 3. Record that the meeting has ended
+        console.log(`📋 Recording meeting ended for container ${name}...`);
+        //post-meeting checks
+        // TODO: update the registery with meeting data here
+        register
+
+        // 4. Stop the container
+        console.log(`🛑 Stopping container ${name}...`);
+        await container.stop({ t: 10 }); // 10 seconds timeout
+
+        // 5. Remove the container
+        console.log(`🗑️ Removing container ${name}...`);
+        await container.remove();
+
+        console.log(`✅ Cleanup completed for ${name}`);
+
+        // 6. Any additional post-meeting processing you need
+        // postMeetingProcessing(name);
+
+        return true;
+    } catch (error) {
+        console.error(`Failed to complete meeting ended cleanup for ${name}: ${error.message}`);
+        throw error;
+    }
+}

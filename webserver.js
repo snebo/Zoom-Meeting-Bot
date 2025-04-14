@@ -11,7 +11,8 @@ const rateLimit = require('express-rate-limit');
 const { default: axios } = require('axios');
 // const { EncryptionManager } = require('./encryption-manager');
 
-const CONFIG_PATH = path.join(__dirname, 'config.toml') // path to config file
+const CONFIG_PATH = path.join(__dirname, 'config.toml'); // path to config file
+exports.CONFIG_PATH = CONFIG_PATH;
 // const DATA_DIR = path.join(__dirname, 'meeting-data')
 const AUDIO_OUTPUT_PATH = path.join(__dirname, "out", "build")
 console.log(AUDIO_OUTPUT_PATH)
@@ -59,6 +60,7 @@ async function refreshZoomToken(REFRESH_TOKEN) {
         throw error;
     }
 }
+exports.refreshZoomToken = refreshZoomToken;
 
 async function getZakToken(accessToken) {
     try {
@@ -79,6 +81,7 @@ async function getZakToken(accessToken) {
         throw error;
     }
 }
+exports.getZakToken = getZakToken;
 
 
 class ZoomBotManager {
