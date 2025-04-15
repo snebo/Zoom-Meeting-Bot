@@ -93,115 +93,15 @@ class Zoom : public Singleton<Zoom>, public ZOOMSDK::IMeetingRecordingCtrlEvent
 
     function<void()> onJoin = [&]()
     {
-        // 1. Validate meeting service
-        if (!m_meetingService) {
-            Log::error("Meeting service not initialized in onJoin");
-            return;
-        }
-
-        // 2. Set up reminder controller
-        auto *reminderController = m_meetingService->GetMeetingReminderController();
-        if (reminderController){
-            reminderController->SetEvent(new MeetingReminderEvent());
-        }
-
-
-        // 3. Get participant controller
-        m_participantsCtl = m_meetingService->GetMeetingParticipantsController();
-        if (!m_participantsCtl) {
-            Log::error("Failed to get participants controller.");
-            return;
-        };
-
-        // 4. Get participants list
-        IList<unsigned int> *participantsList = m_participantsCtl->GetParticipantsList();
-        if(!participantsList) {
-            Log::error("Failed to retrieve participants list.");
-            std::cout<<("Failed to retrieve participants list.")<< std::endl;
-            return;
-        }
-
-        // chat controller 
-        m_chatController = m_meetingService->GetMeetingChatController();
-        if(!m_chatController){
-            Log::error("Failed to get chat controller.");
-            std::cout<<("Failed to get chat controller.");
-            return;
-        }
-
-        Log::info("Total participants: " + std::to_string(participantsList->GetCount()));
-        
-        // 5. Find bot and host
-        unsigned int botId = 0;
-        unsigned int hostId = 0;
-        string botName = m_config.displayName();
-
-        for (int i = 0; i < participantsList->GetCount(); ++i) {
-            unsigned int participantId = participantsList->GetItem(i);
-            IUserInfo *userInfo = m_participantsCtl->GetUserByUserID(participantId);
-            
-            if (!userInfo) {
-                Log::error("Failed to get user info for participant " + std::to_string(participantId));
-                std::cerr<< "Failed to get user info for participant " + std::to_string(participantId)<< std::endl;
-                continue;
-            }
-
-            string username = userInfo->GetUserName();
-
-            // Identify bot
-            if (username == botName) {
-                Log::info("Bot found with ID: " + std::to_string(participantId));
-                std::cout<<"bot_id:  " << std::to_string(participantId) << std::endl;
-                botId = participantId;
-            } else {
-                Log::info("Participant ID: " + std::to_string(participantId));
-                std::cout<<"Participant ID: " << std::to_string(participantId)<< std::endl;
-                std::cout<<"Participant name: "<< username << std::endl;
-                Log::info("Participant: " + username );
-            }
-
-            // Identify host
-            if (userInfo->IsHost()) {
-                Log::info("Host found User: " + username);
-                std::cout<<"Host found: " << username << std::endl;
-                hostId = participantId;
-            }else{
-                // logic to send notice to current participant
-                //sample message
-                const std::wstring LEGAL_NOTICE = L"This meeting is being recorded by Qlip, an automated bot. By remaining in the meeting, you acknowledge and consent to this recording. Qlip complies fully with Zoom's legal notices";
-                SendChatToUser(participantId, const_cast<wchar_t*>(LEGAL_NOTICE.c_str()));
-            }
-        }
-
-        // 6. Handle recording setup
-        auto recordingCtrl = m_meetingService->GetMeetingRecordingController();
-        if(recordingCtrl){
-            recordingCtrl->SetEvent(this); // this class is event handler
-            std::string localRecordingToken = m_config.oAuthtoken();
-            recordingCtrl->AllowLocalRecording(botId);
-            
-            SDKError canRecord = recordingCtrl->CanStartRawRecording();
-            if (canRecord == SDKERR_SUCCESS) {
-                std::cout << "Bot already has permission." << std::endl;
-                startRawRecording();
-            }else{
-                std::cout << "Bot does not have permission." << std::endl;
-                std::cout << "requesting Permissions from host.."<< std::endl;
-                SDKError requestErr = recordingCtrl->RequestLocalRecordingPrivilege();
-                if (requestErr == SDKERR_SUCCESS) {
-                    std::cout << "Successfully requested local recording privilege" << std::endl;
-                    startRawRecording();
-                }else{
-                    std::cerr << "Failed to request local recording privilege" << std::endl;
-                }
-
-            }
-        }
+        Log::info("✅ connected and processing consent...");
+        handleConsentAndRecording();
     };
 
 public:
     Zoom() = default;
     virtual ~Zoom() {};
+    void handleConsentAndRecording();
+    bool IsHostOrCohost(unsigned int userId);
 
     SDKError init();
     SDKError auth();

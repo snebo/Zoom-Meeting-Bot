@@ -440,3 +440,68 @@ void Zoom::onCloudRecordingStorageFull(time_t gracePeriodDate) {}
 void Zoom::onEnableAndStartSmartRecordingRequested(ZOOMSDK::IRequestEnableAndStartSmartRecordingHandler* handler) {}
 void Zoom::onSmartRecordingEnableActionCallback(ZOOMSDK::ISmartRecordingEnableActionHandler* handler) {}
 void Zoom::onTranscodingStatusChanged(ZOOMSDK::TranscodingStatus status, const zchar_t* path) {}
+
+void Zoom::handleConsentAndRecording() {
+    if (!m_meetingService) return;
+
+    m_participantsCtl = m_meetingService->GetMeetingParticipantsController();
+    if (!m_participantsCtl) return;
+
+    m_chatController = m_meetingService->GetMeetingChatController();
+    if (!m_chatController) return;
+
+    IList<unsigned int>* participants = m_participantsCtl->GetParticipantsList();
+    if (!participants) return;
+
+    std::wstring legalNotice = 
+        L"This meeting is being recorded by Qlip. "
+        L"By remaining in this meeting, you consent to being recorded.";
+
+    std::string botName = m_config.displayName();
+    unsigned int botId = 0;
+
+    for (int i = 0; i < participants->GetCount(); ++i) {
+        unsigned int pid = participants->GetItem(i);
+        IUserInfo* user = m_participantsCtl->GetUserByUserID(pid);
+        if (!user) continue;
+
+        std::string username = user->GetUserName();
+
+        if (username == botName) {
+            botId = pid;
+            continue;
+        }
+
+        if (user->IsHost()) continue;
+
+        SendChatToUser(pid, const_cast<wchar_t*>(legalNotice.c_str()));
+    }
+
+    auto recCtrl = m_meetingService->GetMeetingRecordingController();
+    if (!recCtrl) return;
+
+    recCtrl->SetEvent(this); // Set recording event listener
+
+    SDKError canRecord = recCtrl->CanStartRawRecording();
+    if (canRecord == SDKERR_SUCCESS) {
+        Log::success("Bot already has recording permission.");
+        startRawRecording();
+        return;
+    }
+
+    if (IsHostOrCohost(botId)) {
+        Log::info("Bot is host/co-host. Skipping permission request.");
+        recCtrl->AllowLocalRecording(botId);
+        startRawRecording();
+    } else {
+        Log::info("Requesting recording permission from host...");
+        recCtrl->RequestLocalRecordingPrivilege();
+    }
+
+    std::thread([this]() {
+        std::this_thread::sleep_for(std::chrono::seconds(30));
+        std::cout << "⚠️ No replies received. Starting recording anyway (fallback)." << std::endl;
+        startRawRecording();
+    }).detach();
+
+}
