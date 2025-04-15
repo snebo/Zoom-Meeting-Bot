@@ -268,19 +268,18 @@ SDKError Zoom::clean() {
 SDKError Zoom::startRawRecording() {
     auto recCtl = m_meetingService->GetMeetingRecordingController();
 
-    SDKError err = recCtl->CanStartRawRecording();
-
-    if (hasError(err)) {
-        Log::info("requesting local recording privilege");
-        return recCtl->RequestLocalRecordingPrivilege();
-    }
-
     if (m_recordingStarted) {
         Log::info("Recording already started. Skipping duplicate trigger.");
         return SDKERR_SUCCESS;
     }
     m_recordingStarted = true;
 
+    SDKError err = recCtl->CanStartRawRecording();
+
+    if (hasError(err)) {
+        Log::info("requesting local recording privilege");
+        return recCtl->RequestLocalRecordingPrivilege();
+    }
 
     err = recCtl->StartRawRecording();
     if (hasError(err, "start raw recording"))
@@ -567,17 +566,15 @@ bool Zoom::IsHostOrCohost(unsigned int userId) {
 }
 
 void Zoom::ShowRecordingConsent() {
+#ifdef _WIN32
     if (m_consentShown || !m_meetingService) return;
 
     IMeetingUIController* ui = m_meetingService->GetUIController();
-    if (!ui) {
-        Log::error("UI controller unavailable. Visual consent indicator not shown.");
-        return;
-    }
-
-    auto err = ui->ShowRecordingIndicator(true);
-    if (!hasError(err, "show recording indicator")) {
-        Log::success("✅ Visual recording consent indicator displayed.");
+    if (ui && !hasError(ui->ShowRecordingIndicator(true))) {
+        Log::success("Recording indicator shown.");
         m_consentShown = true;
     }
+#else
+    Log::info("ShowRecordingConsent is not supported on this platform.");
+#endif
 }
