@@ -507,11 +507,19 @@ void Zoom::handleConsentAndRecording() {
 }
 
 bool Zoom::IsHostOrCohost(unsigned int userId) {
-    if (!m_participantsCtl) return false;
+    if (!m_participantsCtl || !m_meetingService) return false;
 
     IUserInfo* userInfo = m_participantsCtl->GetUserByUserID(userId);
     if (!userInfo) return false;
 
-    return userInfo->IsHost();
+    // If user is host, return true
+    if (userInfo->IsHost()) return true;
+
+    // If not host, check if recording is allowed
+    auto recCtrl = m_meetingService->GetMeetingRecordingController();
+    if (!recCtrl) return false;
+
+    SDKError canRecord = recCtrl->CanStartRawRecording();
+    return canRecord == SDKERR_SUCCESS;
 }
 
