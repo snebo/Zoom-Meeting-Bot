@@ -13,6 +13,37 @@ SDKError Zoom::config(int ac, char** av) {
     return SDKERR_SUCCESS;
 }
 
+class MeetingChatEvent : public IMeetingChatCtrlEvent {
+public:
+    Zoom* zoomInstance;
+
+    MeetingChatEvent(Zoom* instance) : zoomInstance(instance) {}
+
+    void onChatMsgNotification(IChatMsgInfo* chatMsg, const zchar_t* content = nullptr) override {
+        if (!chatMsg || !zoomInstance || !content) return;
+
+        std::wstring wcontent(content);
+        std::string msg(wcontent.begin(), wcontent.end());
+
+        std::transform(msg.begin(), msg.end(), msg.begin(), ::tolower);
+
+        if (msg.find("yes") != std::string::npos || msg.find("i consent") != std::string::npos) {
+            unsigned int senderId = chatMsg->GetSenderUserId();
+            std::cout << "✅ Consent received from user ID: " << senderId << std::endl;
+            zoomInstance->startRawRecording();
+        }
+    }
+
+    // Other event overrides (empty implementations)
+    void onChatStatusChangedNotification(ChatStatus*) override {}
+    void onChatMsgDeleteNotification(const zchar_t*, SDKChatMessageDeleteType) override {}
+    void onShareMeetingChatStatusChanged(bool) override {}
+    void onFileSendStart(ISDKFileSender*) override {}
+    void onFileReceived(ISDKFileReceiver*) override {}
+    void onFileTransferProgress(SDKFileTransferInfo*) override {}
+};
+
+
 SDKError Zoom::init() { 
     InitParam initParam;
 
@@ -244,6 +275,13 @@ SDKError Zoom::startRawRecording() {
         return recCtl->RequestLocalRecordingPrivilege();
     }
 
+    if (m_recordingStarted) {
+        Log::info("Recording already started. Skipping duplicate trigger.");
+        return SDKERR_SUCCESS;
+    }
+    m_recordingStarted = true;
+
+
     err = recCtl->StartRawRecording();
     if (hasError(err, "start raw recording"))
         return err;
@@ -450,11 +488,15 @@ void Zoom::handleConsentAndRecording() {
     m_chatController = m_meetingService->GetMeetingChatController();
     if (!m_chatController) return;
 
+    auto* chatListener = new MeetingChatEvent(this);
+    m_chatController->SetEvent(chatListener);
+
     IList<unsigned int>* participants = m_participantsCtl->GetParticipantsList();
     if (!participants) return;
 
     std::wstring legalNotice = 
         L"This meeting is being recorded by Qlip. "
+        L"Reply with 'yes' or 'I consent' to give your consent. "
         L"By remaining in this meeting, you consent to being recorded.";
 
     std::string botName = m_config.displayName();

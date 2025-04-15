@@ -51,6 +51,8 @@ class Zoom : public Singleton<Zoom>, public ZOOMSDK::IMeetingRecordingCtrlEvent
     time_point m_iat;
     time_point m_exp;
     bool m_consentShown = false;
+    bool m_recordingStarted = false;
+
 
 
     IMeetingService *m_meetingService = nullptr;
