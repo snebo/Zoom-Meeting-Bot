@@ -21,6 +21,7 @@
 #include "meeting_service_components/meeting_participants_ctrl_interface.h"
 #include "meeting_service_components/meeting_video_interface.h"
 #include "setting_service_interface.h"
+#include "meeting_service_components/meeting_ui_ctrl_interface.h"
 
 // Add this with your other includes in Zoom.h
 #include "meeting_service_components/meeting_chat_interface.h"
