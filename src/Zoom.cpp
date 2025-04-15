@@ -498,6 +498,8 @@ void Zoom::handleConsentAndRecording() {
         recCtrl->RequestLocalRecordingPrivilege();
     }
 
+    ShowRecordingConsent();
+
     std::thread([this]() {
         std::this_thread::sleep_for(std::chrono::seconds(30));
         std::cout << "⚠️ No replies received. Starting recording anyway (fallback)." << std::endl;
@@ -523,3 +525,18 @@ bool Zoom::IsHostOrCohost(unsigned int userId) {
     return canRecord == SDKERR_SUCCESS;
 }
 
+void Zoom::ShowRecordingConsent() {
+    if (m_consentShown || !m_meetingService) return;
+
+    IMeetingUIController* ui = m_meetingService->GetUIController();
+    if (!ui) {
+        Log::error("UI controller unavailable. Visual consent indicator not shown.");
+        return;
+    }
+
+    auto err = ui->ShowRecordingIndicator(true);
+    if (!hasError(err, "show recording indicator")) {
+        Log::success("✅ Visual recording consent indicator displayed.");
+        m_consentShown = true;
+    }
+}
