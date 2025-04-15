@@ -505,7 +505,6 @@ void Zoom::handleConsentAndRecording() {
         std::cout << "⚠️ No replies received. Starting recording anyway (fallback)." << std::endl;
         startRawRecording();
     }).detach();
-
 }
 
 bool Zoom::IsHostOrCohost(unsigned int userId) {

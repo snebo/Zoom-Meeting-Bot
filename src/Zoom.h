@@ -107,7 +107,6 @@ public:
     bool IsHostOrCohost(unsigned int userId);
     void ShowRecordingConsent();
 
-
     SDKError init();
     SDKError auth();
     SDKError config(int ac, char **av);
