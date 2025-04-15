@@ -104,6 +104,8 @@ public:
     virtual ~Zoom() {};
     void handleConsentAndRecording();
     bool IsHostOrCohost(unsigned int userId);
+    void ShowRecordingConsent();
+
 
     SDKError init();
     SDKError auth();
