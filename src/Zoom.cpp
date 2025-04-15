@@ -505,3 +505,13 @@ void Zoom::handleConsentAndRecording() {
     }).detach();
 
 }
+
+bool Zoom::IsHostOrCohost(unsigned int userId) {
+    if (!m_participantsCtl) return false;
+
+    IUserInfo* userInfo = m_participantsCtl->GetUserByUserID(userId);
+    if (!userInfo) return false;
+
+    return userInfo->IsHost();
+}
+
