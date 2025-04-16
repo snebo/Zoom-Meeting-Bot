@@ -485,6 +485,8 @@ void Zoom::handleConsentAndRecording() {
     m_participantsCtl = m_meetingService->GetMeetingParticipantsController();
     if (!m_participantsCtl) return;
 
+    m_participantsCtl->SetEvent(this);
+
     m_chatController = m_meetingService->GetMeetingChatController();
     if (!m_chatController) return;
 
@@ -577,4 +579,32 @@ void Zoom::ShowRecordingConsent() {
 #else
     Log::info("ShowRecordingConsent is not supported on this platform.");
 #endif
+}
+
+void Zoom::onUserJoin(IList<unsigned int>* userIDList, const wchar_t* userName) {
+    if (!userIDList || !m_participantsCtl) return;
+
+    for (int i = 0; i < userIDList->GetCount(); ++i) {
+        unsigned int pid = userIDList->GetItem(i);
+        SendConsentToUser(pid);
+    }
+}
+
+void Zoom::SendConsentToUser(unsigned int userId) {
+    if (!m_participantsCtl) return;
+
+    IUserInfo* user = m_participantsCtl->GetUserByUserID(userId);
+    if (!user) return;
+
+    std::string username = user->GetUserName();
+
+    if (username == m_config.displayName()) return;  // Skip the bot itself
+    if (user->IsHost()) return;  // Optional: skip host
+
+    std::wstring message = 
+        L"This meeting is being recorded by Qlip.\n"
+        L"Reply with 'yes' or 'I consent' to give your consent.\n"
+        L"By remaining in this meeting, you consent to being recorded.";
+
+    SendChatToUser(userId, const_cast<wchar_t*>(message.c_str()));
 }
