@@ -54,7 +54,6 @@ SDKError Zoom::init() {
     initParam.strSupportUrl = host;
 
     initParam.emLanguageID = LANGUAGE_English;
-
     initParam.enableLogByDefault = true;
     initParam.enableGenerateDump = true;
 
@@ -70,26 +69,28 @@ SDKError Zoom::init() {
         Log::error("Failed to create services");
         return err;
     }
-    
-    // Now we can safely access m_meetingService
+
+    // Setup meeting service-related controllers
     if (m_meetingService) {
+        // Set up recording controller
         auto recordingCtrl = m_meetingService->GetMeetingRecordingController();
         if (recordingCtrl) {
             recordingCtrl->SetEvent(this);
         }
-    }
 
-    if (m_meetingService) {
+        // Set up participants controller
         m_participantsCtl = m_meetingService->GetMeetingParticipantsController();
         if (m_participantsCtl) {
-            m_participantsCtl->Add_CB(this);  // ✅ Register event callbacks
+            m_participantsCtl->SetEvent(this);  // ✅ Correct method
         }
 
+        // Set up chat controller
         m_chatController = m_meetingService->GetMeetingChatController();
     }
-    
+
     return SDKERR_SUCCESS;
 }
+
 
 
 SDKError Zoom::createServices() {
@@ -107,13 +108,6 @@ SDKError Zoom::createServices() {
 
     // Initialize the chat controller if meeting service is available
     if (m_meetingService) {
-        m_participantsCtl = m_meetingService->GetMeetingParticipantsController();
-        if (m_participantsCtl) {
-            m_participantsCtl->SetEvent(this);  // ✅ This is the correct call
-        }
-
-        m_chatController = m_meetingService->GetMeetingChatController();
-    }
 
 
     return CreateAuthService(&m_authService);
