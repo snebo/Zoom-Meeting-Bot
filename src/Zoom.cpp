@@ -416,7 +416,6 @@ bool Zoom::isMeetingStart() {
     return m_config.isMeetingStart();
 }
 
-
 bool Zoom::hasError(const SDKError e, const string& action) {
     auto isError = e != SDKERR_SUCCESS;
 
