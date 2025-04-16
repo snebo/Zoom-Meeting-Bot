@@ -485,7 +485,11 @@ void Zoom::handleConsentAndRecording() {
     m_participantsCtl = m_meetingService->GetMeetingParticipantsController();
     if (!m_participantsCtl) return;
 
+    // m_participantsCtl->SetEvent(this);
+    if (m_participantsCtl) {
     m_participantsCtl->SetEvent(this);
+}
+
 
     m_chatController = m_meetingService->GetMeetingChatController();
     if (!m_chatController) return;
@@ -581,10 +585,10 @@ void Zoom::ShowRecordingConsent() {
 #endif
 }
 
-void Zoom::onUserJoin(IList<unsigned int>* userIDList, const wchar_t* userName) {
-    if (!userIDList || !m_participantsCtl) return;
+void Zoom::onUserJoin(IList<unsigned int>* lstUserID, const zchar_t* strUserList) {
+    if (!lstUserID  || !m_participantsCtl) return;
 
-    for (int i = 0; i < userIDList->GetCount(); ++i) {
+    for (int i = 0; i < lstUserID ->GetCount(); ++i) {
         unsigned int pid = userIDList->GetItem(i);
         SendConsentToUser(pid);
     }

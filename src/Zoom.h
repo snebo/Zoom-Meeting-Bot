@@ -46,10 +46,9 @@ using namespace ZOOMSDK;
 
 typedef chrono::time_point<chrono::system_clock> time_point;
 
-class Zoom : public Singleton<Zoom>,
+class Zoom : public Singleton<Zoom>, 
              public ZOOMSDK::IMeetingRecordingCtrlEvent,
              public ZOOMSDK::IMeetingParticipantsCtrlEvent
-
 {
     friend class Singleton<Zoom>;
 
@@ -116,7 +115,7 @@ public:
     bool IsHostOrCohost(unsigned int userId);
     void ShowRecordingConsent();
 
-    void onUserJoin(IList<unsigned int>* userIDList, const wchar_t* userName) override;
+    void onUserJoin(IList<unsigned int>* lstUserID, const zchar_t* strUserList = nullptr) override;
     void SendConsentToUser(unsigned int userId);
 
 
