@@ -91,7 +91,6 @@ class Zoom : public Singleton<Zoom>,
     void onTranscodingStatusChanged(ZOOMSDK::TranscodingStatus status, const zchar_t* path) override;
 
     // since we're inheriting from IMeetingParticipantsCtrlEvent
-    void onUserJoin(IList<unsigned int>* lstUserID, const zchar_t* strUserList = nullptr) override;
     void onUserLeft(IList<unsigned int>* lstUserID, const zchar_t* strUserList = nullptr) override;
     void onHostChangeNotification(unsigned int userId) override;
     void onLowOrRaiseHandStatusChanged(bool bLow, unsigned int userid) override;
