@@ -612,3 +612,26 @@ void Zoom::SendConsentToUser(unsigned int userId) {
 
     SendChatToUser(userId, const_cast<wchar_t*>(message.c_str()));
 }
+
+// inheritance from participant controller
+void Zoom::onUserLeft(IList<unsigned int>*, const zchar_t*) {}
+void Zoom::onHostChangeNotification(unsigned int) {}
+void Zoom::onLowOrRaiseHandStatusChanged(bool, unsigned int) {}
+void Zoom::onUserNamesChanged(IList<unsigned int>*) {}
+void Zoom::onCoHostChangeNotification(unsigned int, bool) {}
+void Zoom::onInvalidReclaimHostkey() {}
+void Zoom::onAllHandsLowered() {}
+void Zoom::onLocalRecordingStatusChanged(unsigned int, ZOOMSDK::RecordingStatus) {}
+void Zoom::onAllowParticipantsRenameNotification(bool) {}
+void Zoom::onAllowParticipantsUnmuteSelfNotification(bool) {}
+void Zoom::onAllowParticipantsStartVideoNotification(bool) {}
+void Zoom::onAllowParticipantsShareWhiteBoardNotification(bool) {}
+void Zoom::onRequestLocalRecordingPrivilegeChanged(ZOOMSDK::LocalRecordingRequestPrivilegeStatus) {}
+void Zoom::onAllowParticipantsRequestCloudRecording(bool) {}
+void Zoom::onInMeetingUserAvatarPathUpdated(unsigned int) {}
+void Zoom::onParticipantProfilePictureStatusChange(bool) {}
+void Zoom::onFocusModeStateChanged(bool) {}
+void Zoom::onFocusModeShareTypeChanged(ZOOMSDK::FocusModeShareType) {}
+void Zoom::onRobotRelationChanged(unsigned int) {}
+void Zoom::onVirtualNameTagStatusChanged(bool, unsigned int) {}
+void Zoom::onVirtualNameTagRosterInfoUpdated(unsigned int) {}

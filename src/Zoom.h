@@ -90,6 +90,31 @@ class Zoom : public Singleton<Zoom>,
     void onSmartRecordingEnableActionCallback(ZOOMSDK::ISmartRecordingEnableActionHandler* handler) override;
     void onTranscodingStatusChanged(ZOOMSDK::TranscodingStatus status, const zchar_t* path) override;
 
+    // since we're inheriting from IMeetingParticipantsCtrlEvent
+    void onUserJoin(IList<unsigned int>* lstUserID, const zchar_t* strUserList = nullptr) override;
+    void onUserLeft(IList<unsigned int>* lstUserID, const zchar_t* strUserList = nullptr) override;
+    void onHostChangeNotification(unsigned int userId) override;
+    void onLowOrRaiseHandStatusChanged(bool bLow, unsigned int userid) override;
+    void onUserNamesChanged(IList<unsigned int>* lstUserID) override;
+    void onCoHostChangeNotification(unsigned int userId, bool isCoHost) override;
+    void onInvalidReclaimHostkey() override;
+    void onAllHandsLowered() override;
+    void onLocalRecordingStatusChanged(unsigned int user_id, ZOOMSDK::RecordingStatus status) override;
+    void onAllowParticipantsRenameNotification(bool bAllow) override;
+    void onAllowParticipantsUnmuteSelfNotification(bool bAllow) override;
+    void onAllowParticipantsStartVideoNotification(bool bAllow) override;
+    void onAllowParticipantsShareWhiteBoardNotification(bool bAllow) override;
+    void onRequestLocalRecordingPrivilegeChanged(ZOOMSDK::LocalRecordingRequestPrivilegeStatus status) override;
+    void onAllowParticipantsRequestCloudRecording(bool bAllow) override;
+    void onInMeetingUserAvatarPathUpdated(unsigned int userID) override;
+    void onParticipantProfilePictureStatusChange(bool bHidden) override;
+    void onFocusModeStateChanged(bool bEnabled) override;
+    void onFocusModeShareTypeChanged(ZOOMSDK::FocusModeShareType type) override;
+    void onRobotRelationChanged(unsigned int authorizeUserID) override;
+    void onVirtualNameTagStatusChanged(bool bOn, unsigned int userID) override;
+    void onVirtualNameTagRosterInfoUpdated(unsigned int userID) override;
+
+
     SDKError createServices();
     void generateJWT(const string &key, const string &secret);
 
