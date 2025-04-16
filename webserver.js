@@ -330,7 +330,7 @@ class ZoomBotManager {
                     startTime: collector.startTime,
                     durationMinutes: durationInMinutes,
                     metrics: {
-                        totalParticipants: meetingData.participants.length,
+                        totalParticipants: meetingData.participants.length || 0,
                         totalEvents: collector.metrics.eventCount
                     },
                 };

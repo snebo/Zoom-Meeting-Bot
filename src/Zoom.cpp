@@ -522,6 +522,9 @@ void Zoom::handleConsentAndRecording() {
             botId = pid;
             continue;
         }
+        std::cout<<"Participant ID: " << std::to_string(pid)<< std::endl;
+        std::cout<<"Participant name: "<< username << std::endl;
+        Log::info("Participant: " + username );
 
         if (user->IsHost()) continue;
 
