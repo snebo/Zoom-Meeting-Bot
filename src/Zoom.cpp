@@ -495,8 +495,7 @@ void Zoom::handleConsentAndRecording() {
     if (!participants) return;
 
     std::wstring legalNotice = 
-        L"This meeting is being recorded by Qlip. "
-        L"Reply with 'yes' or 'I consent' to give your consent. "
+        L"This meeting is being recorded by an automated Qlip Bot. "
         L"By remaining in this meeting, you consent to being recorded.";
 
     std::string botName = m_config.displayName();
