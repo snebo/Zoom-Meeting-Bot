@@ -6,6 +6,7 @@
 #include <string>
 #include <sstream>
 #include <memory>
+#include <unordered_set>
 
 #include <jwt-cpp/jwt.h>
 
@@ -58,6 +59,7 @@ class Zoom : public Singleton<Zoom>,
     time_point m_exp;
     bool m_consentShown = false;
     bool m_recordingStarted = false;
+    std::unordered_set<unsigned int> m_notifiedUsers;
 
 
 

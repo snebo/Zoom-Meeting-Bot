@@ -78,6 +78,15 @@ SDKError Zoom::init() {
             recordingCtrl->SetEvent(this);
         }
     }
+
+    if (m_meetingService) {
+        m_participantsCtl = m_meetingService->GetMeetingParticipantsController();
+        if (m_participantsCtl) {
+            m_participantsCtl->Add_CB(this);  // ✅ Register event callbacks
+        }
+
+        m_chatController = m_meetingService->GetMeetingChatController();
+    }
     
     return SDKERR_SUCCESS;
 }
@@ -585,14 +594,34 @@ void Zoom::ShowRecordingConsent() {
 #endif
 }
 
-void Zoom::onUserJoin(IList<unsigned int>* lstUserID, const zchar_t* strUserList) {
-    if (!lstUserID  || !m_participantsCtl) return;
+void Zoom::onUserJoin(IList<unsigned int>* lstUserID, const zchar_t* /*strUserList*/) {
+    if (!lstUserID || !m_participantsCtl || !m_chatController) return;
 
-    for (int i = 0; i < lstUserID ->GetCount(); ++i) {
-        unsigned int pid = userIDList->GetItem(i);
-        SendConsentToUser(pid);
+    std::wstring legalNotice = 
+        L"This meeting is being recorded by an automated Qlip Bot. "
+        L"By remaining in this meeting, you consent to being recorded.";
+
+    std::string botName = m_config.displayName();
+
+    for (int i = 0; i < lstUserID->GetCount(); ++i) {
+        unsigned int pid = lstUserID->GetItem(i);
+
+        // Avoid resending to already-notified users
+        if (m_notifiedUsers.count(pid)) continue;
+
+        IUserInfo* user = m_participantsCtl->GetUserByUserID(pid);
+        if (!user) continue;
+
+        std::string username = user->GetUserName();
+        if (username == botName || user->IsHost()) continue;
+
+        SDKError err = SendChatToUser(pid, const_cast<wchar_t*>(legalNotice.c_str()));
+        if (err == SDKERR_SUCCESS) {
+            m_notifiedUsers.insert(pid);  // ✅ Track who we've messaged
+        }
     }
 }
+
 
 void Zoom::SendConsentToUser(unsigned int userId) {
     if (!m_participantsCtl) return;
