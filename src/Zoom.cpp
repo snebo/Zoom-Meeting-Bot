@@ -22,10 +22,10 @@ public:
     void onChatMsgNotification(IChatMsgInfo* chatMsg, const zchar_t* content = nullptr) override {
         if (!chatMsg || !zoomInstance || !content) return;
 
-        std::wstring wcontent(content);
-        std::string msg(wcontent.begin(), wcontent.end());
-
+        std::string msg(content);
         std::transform(msg.begin(), msg.end(), msg.begin(), ::tolower);
+
+        std::cout << "📩 Received chat: " << msg << std::endl;
 
         if (msg.find("yes") != std::string::npos || msg.find("i consent") != std::string::npos) {
             unsigned int senderId = chatMsg->GetSenderUserId();
@@ -33,6 +33,7 @@ public:
             zoomInstance->startRawRecording();
         }
     }
+
 
     // Other event overrides (empty implementations)
     void onChatStatusChangedNotification(ChatStatus*) override {}
