@@ -107,8 +107,14 @@ SDKError Zoom::createServices() {
 
     // Initialize the chat controller if meeting service is available
     if (m_meetingService) {
+        m_participantsCtl = m_meetingService->GetMeetingParticipantsController();
+        if (m_participantsCtl) {
+            m_participantsCtl->SetEvent(this);  // ✅ This is the correct call
+        }
+
         m_chatController = m_meetingService->GetMeetingChatController();
     }
+
 
     return CreateAuthService(&m_authService);
 }
@@ -606,7 +612,6 @@ void Zoom::onUserJoin(IList<unsigned int>* lstUserID, const zchar_t* /*strUserLi
     for (int i = 0; i < lstUserID->GetCount(); ++i) {
         unsigned int pid = lstUserID->GetItem(i);
 
-        // Avoid resending to already-notified users
         if (m_notifiedUsers.count(pid)) continue;
 
         IUserInfo* user = m_participantsCtl->GetUserByUserID(pid);
@@ -617,10 +622,11 @@ void Zoom::onUserJoin(IList<unsigned int>* lstUserID, const zchar_t* /*strUserLi
 
         SDKError err = SendChatToUser(pid, const_cast<wchar_t*>(legalNotice.c_str()));
         if (err == SDKERR_SUCCESS) {
-            m_notifiedUsers.insert(pid);  // ✅ Track who we've messaged
+            m_notifiedUsers.insert(pid);
         }
     }
 }
+
 
 
 void Zoom::SendConsentToUser(unsigned int userId) {

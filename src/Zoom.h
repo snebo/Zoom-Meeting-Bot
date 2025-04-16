@@ -27,9 +27,9 @@
 #include "meeting_service_components/meeting_ui_ctrl_interface.h"
 #endif
 
-
-// Add this with your other includes in Zoom.h
 #include "meeting_service_components/meeting_chat_interface.h"
+#include "meeting_service_components/meeting_participants_ctrl_interface.h"
+
 
 #include "events/AuthServiceEvent.h"
 #include "events/MeetingServiceEvent.h"
