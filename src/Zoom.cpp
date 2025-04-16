@@ -71,15 +71,14 @@ SDKError Zoom::init() {
         return err;
     }
     
-    // Now we can safely access m_meetingService
     if (m_meetingService) {
+        // Setup recording controller
         auto recordingCtrl = m_meetingService->GetMeetingRecordingController();
         if (recordingCtrl) {
             recordingCtrl->SetEvent(this);
         }
-    }
 
-    if (m_meetingService) {
+        // Setup participants and chat controller
         m_participantsCtl = m_meetingService->GetMeetingParticipantsController();
         m_chatController = m_meetingService->GetMeetingChatController();
     }
@@ -102,9 +101,10 @@ SDKError Zoom::createServices() {
     if (hasError(err)) return err;
 
     // Initialize the chat controller if meeting service is available
-    if (m_meetingService) {
-
-
+    if (m_meetingService){
+        m_chatController = m_meetingService->GetMeetingChatController();
+        m_participantsCtl = m_meetingService->GetMeetingParticipantsController();
+    }
 
     return CreateAuthService(&m_authService);
 }
