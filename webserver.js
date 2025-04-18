@@ -130,7 +130,7 @@ class ZoomBotManager {
         this.app.post('/join-meeting', this.handlePostConfig.bind(this));
 
         // meeting informationn endpoints
-        this.app.get('/meeting/:meetingId/data', this.handleGetMeetingData.bind(this));
+        this.app.get('/meeting/data', this.handleGetMeetingData.bind(this));
         this.app.get('/meetings', this.handleGetActiveMeetings.bind(this));
     }
 
@@ -283,29 +283,6 @@ class ZoomBotManager {
             }
         };
     }
-    // optional || not used yet
-    handleWebSocketConnection(ws) {
-        // websocket logic
-    }
-
-    // optional
-    async handleGetMeetingData(req, res) {
-        const { meetingId } = req.params;
-        const collector = this.activeCollectors.get(meetingId);
-
-        if (!collector) {
-            return res.status(404).json({ error: "Meeting not found" });
-        }
-
-        res.json({
-            meetingId,
-            status: collector.status,
-            metrics: collector.metrics,
-            participants: Array.from(collector.data.participants.values()),
-            recentCaptions: collector.data.captions.slice(-100), // Last 100 captions
-            recentEvents: collector.data.events.slice(-100) // Last 100 events
-        });
-    }
 
     // New function to handle getting active meetings
     async handleGetActiveMeetings(req, res) {
@@ -356,21 +333,33 @@ class ZoomBotManager {
     }
 
     async handleGetMeetingData(req, res) {
-        const { meetingId } = req.params;
-        const collector = this.activeCollectors.get(meetingId);
+        const { instanceNmae } = req.body;
 
-        if (!collector) {
-            return res.status(404).json({ error: "Meeting not found" });
+        if (!instanceNmae) {
+            return res.status(400).json({ error: "Missing instance name" });
         }
+        try {
+            // find the meetind object
+            const meetingData = Object.entries(this.meetingInfo).find(([key, value]) => {
+                return key === `zoomsdk_${instanceNmae}`;
+            });
 
-        res.json({
-            meetingId,
-            status: collector.status,
-            metrics: collector.metrics,
-            participants: Array.from(collector.data.participants.values()),
-            recentCaptions: collector.data.captions.slice(-100), // Last 100 captions
-            recentEvents: collector.data.events.slice(-100) // Last 100 events
-        });
+            if (!meetingData) return res.status(404).json({ error: "Meeting not found" });
+
+            // return the found meeting data
+            const [meetingId, data] = meetingData;
+            res.json({
+                meetingId,
+                participants: data.participants,
+                captions: data.captions || [],
+                status: this.activeCollectors.get(meetingId)?.status || 'unknown',
+                duration: this.activeCollectors.get(meetingId)?.startTime || 'unknown',
+                metrics: this.activeCollectors.get(meetingId)?.metrics || 'unknown'
+            });
+        } catch (error) {
+            console.error('Error getting meeting data:', error);
+            res.status(500).json({ error: "Failed to retrieve meeting data", details: error.message });
+        }
     }
 
     async restartContainer() {
