@@ -278,6 +278,7 @@ async function handleMeetingEnded(container, name, logStream) {
 async function ensureImageExists(imageName) {
     const images = await docker.listContainers();
     const found = images.some(image => { return image.RepoTags && image.RepoTags.includes(`${imageName}:latest`) });
+    const projectRoot = path.join(__dirname, '..');
 
     if (found) {
         console.log(`Image ${imageName} already exists.`);
@@ -287,7 +288,7 @@ async function ensureImageExists(imageName) {
     console.log(`Image ${imageName} not found. Building from docker file...`);
 
     return new Promise((resolve, reject) => {
-        exec(`docker build -t ${imageName} .`, { cwd: __dirname }, (err, stdout, stderr) => {
+        exec(`docker build -t ${imageName} .`, { cwd: projectRoot }, (err, stdout, stderr) => {
             if (err) {
                 console.error(`Error building image ${imageName}:`, err);
                 return reject(err);
