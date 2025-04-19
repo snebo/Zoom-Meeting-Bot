@@ -1,3 +1,4 @@
+import { exec } from 'child_process'; // for building the docker container
 import Docker from 'dockerode'; // preferring this over child processes
 import { createWriteStream, existsSync, mkdirSync, readFileSync } from 'fs';
 import { register } from 'module';
@@ -9,6 +10,8 @@ const __dirname = path.dirname(filepath);
 
 const docker = new Docker();
 const cachedContiners = {};
+
+const DOCKER_IMAGE_NAME = 'zoombot-zoomsdk'; // name of the docker image
 
 // start or reuse (same name) a container
 // export async function startContainer(container_name) {
@@ -62,6 +65,8 @@ if (!existsSync(logDir)) mkdirSync(logDir, { recursive: true });
 export async function startContainer(container_name) {
     console.log(`➡️ Attempting to start container: ${container_name}`);
 
+    ensureImageExists(DOCKER_IMAGE_NAME);
+
     const existing = await findContainerByName(container_name);
     if (existing) {
         const running = await isRunning(existing);
@@ -88,7 +93,7 @@ export async function startContainer(container_name) {
     ];
 
     const container = await docker.createContainer({
-        Image: 'zoom-bot',
+        Image: 'zoombot-zoomsdk',
         name: container_name,
         Tty: true,
         AttachStdout: true,
@@ -267,4 +272,27 @@ async function handleMeetingEnded(container, name, logStream) {
         console.error(`Failed to complete meeting ended cleanup for ${name}: ${error.message}`);
         throw error;
     }
+}
+
+async function ensureImageExists(imageName) {
+    const images = await docker.listContainers();
+    const found = images.some(image => { return image.RepoTags && image.RepoTags.includes(`${imageName}:latest`) });
+
+    if (found) {
+        console.log(`Image ${imageName} already exists.`);
+        return;
+    }
+
+    console.log(`Image ${imageName} not found. Building from docker file...`);
+
+    return new Promise((resolve, reject) => {
+        exec(`docker build -t ${imageName} .`, { cwd: process.cwd() }, (err, stdout, stderr) => {
+            if (err) {
+                console.error(`Error building image ${imageName}:`, err);
+                return reject(err);
+            }
+            console.log(`Image ${imageName} built successfully.`);
+            resolve();
+        });
+    });
 }

@@ -1,9 +1,6 @@
-
-// export async function joinZoomMeeting(container_name) {
-//     // this would initilize an instance of docker
-
 import { startContainer } from "../containerControler.js";
 
+// export async function joinZoomMeeting(container_name) {
 //     // return dummy data for now
 //     return ({
 //         name: container_name,
