@@ -59,13 +59,14 @@ const DOCKER_IMAGE_NAME = 'zoombot-zoomsdk'; // name of the docker image
 //     return metadata;
 // }
 
-const logDir = join(__dirname, './out/logs');
+const logDir = join(__dirname, '../out/logs');
 if (!existsSync(logDir)) mkdirSync(logDir, { recursive: true });
 
 export async function startContainer(container_name) {
     console.log(`➡️ Attempting to start container: ${container_name}`);
 
     ensureImageExists(DOCKER_IMAGE_NAME);
+    console.log("finished checking for image");
 
     const existing = await findContainerByName(container_name);
     if (existing) {
