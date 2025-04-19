@@ -3,6 +3,7 @@ import Docker from 'dockerode'; // preferring this over child processes
 import { createWriteStream, existsSync, mkdirSync, readFileSync } from 'fs';
 import { register } from 'module';
 import path, { join } from 'path';
+import tar from 'tar-fs';
 import { fileURLToPath } from 'url';
 
 const filepath = fileURLToPath(import.meta.url);
@@ -51,9 +52,16 @@ export async function startContainer(container_name) {
         Image: 'zoombot-zoomsdk',
         name: container_name,
         Tty: true,
-        AttachStdout: true,
-        AttachStderr: true,
         Env: envVars,
+        HostConfig: {
+            Binds: [`${projectRoot}:/tmp/meeting-sdk-linux-sample`],
+            PortBindings: {
+                "3000/tcp": [{ HostPort: "3000" }]
+            }
+        },
+        ExposedPorts: {
+            "3000/tcp": {}
+        }
     });
 
     await container.start();
@@ -114,7 +122,7 @@ async function findContainerByName(name) {
 }
 
 function getLogs(name) {
-    const logPath = join(__dirname, '../../../out/logs', `${name}.log`);
+    const logPath = join(__dirname, './out/logs', `${name}.log`);
     if (!existsSync(logPath)) throw new Error('Log file not found');
     return readFileSync(logPath, 'utf-8')
 }
@@ -139,7 +147,7 @@ function streamLogs(container, name) {
     console.log(`Setting up log streaming for container ${name}...`);
 
     // Create log directory if it doesn't exist
-    const logDir = join(__dirname, '../../../out/logs');
+    const logDir = join(__dirname, './out/logs');
     if (!existsSync(logDir)) {
         mkdirSync(logDir, { recursive: true });
     }
@@ -231,7 +239,6 @@ async function handleMeetingEnded(container, name, logStream) {
 async function ensureImageExists(imageName) {
     const images = await docker.listImages();
     const found = images.some(image => { return image.RepoTags && image.RepoTags.includes(`${imageName}:latest`) });
-    const projectRoot = path.join(__dirname, '..');
 
     if (found) {
         console.log(`Image ${imageName} already exists.`);
@@ -239,6 +246,26 @@ async function ensureImageExists(imageName) {
     }
 
     console.log(`Image ${imageName} not found. Building from docker file...`);
+
+    const projectRoot = path.join(__dirname, '..');
+    const tarStream = await docker.buildImage({
+        context: projectRoot,
+        src: ['Dockerfile', 'compose.yml', 'bin', 'src', 'package.json', 'out', 'lib']
+    },
+        { t: imageName, platform: 'linux/amd64' }
+    );
+
+    await new Promise((resolve, reject) => {
+        docker.modem.followProgress(tarStream, (err, res) => {
+            if (err) {
+                console.error('Docker build failed: ', err);
+                return reject(err)
+            }
+
+            console.log(`image ${imageName} built successfully.`);
+            resolve(res)
+        })
+    });
 
     return new Promise((resolve, reject) => {
         console.log('Building Docker image from:', projectRoot);
