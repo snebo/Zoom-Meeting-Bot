@@ -250,7 +250,7 @@ async function ensureImageExists(imageName) {
     const projectRoot = path.join(__dirname);
     const tarStream = await docker.buildImage({
         context: projectRoot,
-        src: ['Dockerfile', 'compose.yml', 'bin', 'src', 'package.json', 'out', 'lib']
+        src: ['Dockerfile', 'compose.yaml', 'bin', 'src', 'package.json', 'out', 'lib']
     },
         { t: imageName, platform: 'linux/amd64' }
     );
