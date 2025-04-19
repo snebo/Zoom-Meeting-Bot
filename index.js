@@ -2,7 +2,7 @@
 
 import cors from 'cors';
 import express, { json, urlencoded } from 'express';
-import routes from './routes/botRoutes.js'; // import routes from botRoutes.js
+import routes from './src/routes/botRoutes.js'; // import routes from botRoutes.js
 
 const app = express();
 app.use(json()); // for parsing application/json
