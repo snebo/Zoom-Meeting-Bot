@@ -287,7 +287,7 @@ async function ensureImageExists(imageName) {
     console.log(`Image ${imageName} not found. Building from docker file...`);
 
     return new Promise((resolve, reject) => {
-        exec(`docker build -t ${imageName} .`, { cwd: process.cwd() }, (err, stdout, stderr) => {
+        exec(`docker build -t ${imageName} .`, { cwd: __dirname }, (err, stdout, stderr) => {
             if (err) {
                 console.error(`Error building image ${imageName}:`, err);
                 return reject(err);
