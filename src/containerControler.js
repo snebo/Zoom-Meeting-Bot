@@ -1,6 +1,7 @@
-const Docker = require('dockerode'); // preferring this over child processes
-const path = require('path')
-const fs = require('fs')
+import Docker from 'dockerode'; // preferring this over child processes
+import { createWriteStream, existsSync, mkdirSync, readFileSync } from 'fs';
+import { register } from 'module';
+import { join } from 'path';
 
 const docker = new Docker();
 const cachedContiners = {};
@@ -42,7 +43,7 @@ async function startContainer(container_name) {
     await container.start();
     console.log(`Container ${container_name} started`);
     streamLogs(container, container_name);
-    console.log(`Container logs are being streamed to ${path.join(__dirname, '../../out/logs', `${container_name}.log`)}`);
+    console.log(`Container logs are being streamed to ${join(__dirname, '../../out/logs', `${container_name}.log`)}`);
 
     const info = await container.inspect();
     const metadata = extractMetadata(info);
@@ -71,9 +72,9 @@ async function findContainerByName(name) {
 }
 
 function getLogs(name) {
-    const logPath = path.join(__dirname, '../../out/logs', `${name}.log`);
-    if (!fs.existsSync(logPath)) throw new Error('Log file not found');
-    return fs.readFileSync(logPath, 'utf-8')
+    const logPath = join(__dirname, '../../out/logs', `${name}.log`);
+    if (!existsSync(logPath)) throw new Error('Log file not found');
+    return readFileSync(logPath, 'utf-8')
 }
 
 async function isRunning(container) {
@@ -96,13 +97,13 @@ function streamLogs(container, name) {
     console.log(`Setting up log streaming for container ${name}...`);
 
     // Create log directory if it doesn't exist
-    const logDir = path.join(__dirname, '../../out/logs');
-    if (!fs.existsSync(logDir)) {
-        fs.mkdirSync(logDir, { recursive: true });
+    const logDir = join(__dirname, '../../out/logs');
+    if (!existsSync(logDir)) {
+        mkdirSync(logDir, { recursive: true });
     }
 
-    const logPath = path.join(logDir, `${name}.log`);
-    const logStream = fs.createWriteStream(logPath, { flags: 'a' });
+    const logPath = join(logDir, `${name}.log`);
+    const logStream = createWriteStream(logPath, { flags: 'a' });
 
     // Buffer to check for "meeting ended" text
     let logBuffer = '';
@@ -164,8 +165,7 @@ async function handleMeetingEnded(container, name, logStream) {
         // 3. Record that the meeting has ended
         console.log(`📋 Recording meeting ended for container ${name}...`);
         //post-meeting checks
-        // TODO: update the registery with meeting data here
-        register
+        register.update(name, { status: 'ended' });
 
         // 4. Stop the container
         console.log(`🛑 Stopping container ${name}...`);

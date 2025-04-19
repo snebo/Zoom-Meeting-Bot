@@ -1,11 +1,11 @@
 // main entry point for the server
 
-const express = require('express');
-const cors = require('cors');
-const routes = require('./routes/botRoutes.js');  // import routes from botRoutes.js
+import cors from 'cors';
+import express, { json, urlencoded } from 'express';
+import routes from './routes/botRoutes.js'; // import routes from botRoutes.js
 
 const app = express();
-app.use(express.json()); // for parsing application/json
+app.use(json()); // for parsing application/json
 
 app.set('trust proxy', ['loopback', 'linklocal', 'uniquelocal']); // trust only local addresses
 
@@ -17,7 +17,7 @@ app.use(cors({
 }));
 
 // setup middleware
-app.use(express.urlencoded({ extended: true })); // for parsing application/x-www-form-urlencoded
+app.use(urlencoded({ extended: true })); // for parsing application/x-www-form-urlencoded
 
 // setup routes
 app.use('/api', routes);

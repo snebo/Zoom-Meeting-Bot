@@ -1,9 +1,9 @@
+import axios from 'axios';
+import dotenv from 'dotenv';
+// import "dotenv/config.js"; // Load environment variables from .env file
 import * as fs from 'fs';
 import * as path from 'path';
-
-require('dotenv').config(); // Load environment variables from .env file
-const { default: axios } = require('axios');
-const axios = require('axios');
+dotenv.config(); // Load environment variables from .env file
 
 // Function to refresh the access token
 export async function getRefreshToken(REFRESH_TOKEN) {

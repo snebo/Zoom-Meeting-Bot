@@ -1,8 +1,9 @@
 {
-  "name": "meetingsdk-headless-linux-sample",
+  "name": "qlip-zoom-server",
   "version": "1.0.0",
-  "description": "This sample demonstrates how you can run the Zoom Meeting SDK for Linux within a Docker container and configure it for a variety of use cases through an intuitive CLI or through a configuration file.",
+  "description": "This is the server that hosts and manages the qlip zoombot that is reponsible for joining and recoridng zoom meeings.",
   "main": "index.js",
+  "type": "module",
   "directories": {
     "lib": "lib"
   },
@@ -15,6 +16,7 @@
   "dependencies": {
     "@zoom/appssdk": "^0.16.25",
     "axios": "^1.8.1",
+    "cors": "^2.8.5",
     "crypto": "^1.0.1",
     "dockerode": "^4.0.5",
     "dotenv": "^16.4.7",
