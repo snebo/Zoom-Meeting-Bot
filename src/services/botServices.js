@@ -1,4 +1,4 @@
-import { startContainer } from "../containerControler.js";
+import { startContainer } from "../../containerControler.js";
 
 // export async function joinZoomMeeting(container_name) {
 //     // return dummy data for now

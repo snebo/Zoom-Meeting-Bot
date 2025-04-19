@@ -156,7 +156,6 @@ function streamLogs(container, name) {
             if (err) {
                 return console.error(`Log error for ${name}:`, err.message);
             }
-
             // Store stream reference for later cleanup
             container.logStream = stream;
 
