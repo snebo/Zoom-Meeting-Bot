@@ -57,7 +57,7 @@ const cachedContiners = {};
 // }
 
 const logDir = join(__dirname, './out/logs');
-if (!fstat.existsSync(logDir)) fstat.mkdirSync(logDir, { recursive: true });
+if (!existsSync(logDir)) mkdirSync(logDir, { recursive: true });
 
 export async function startContainer(container_name) {
     console.log(`➡️ Attempting to start container: ${container_name}`);
