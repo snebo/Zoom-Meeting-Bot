@@ -1,36 +1,92 @@
 import Docker from 'dockerode'; // preferring this over child processes
 import { createWriteStream, existsSync, mkdirSync, readFileSync } from 'fs';
 import { register } from 'module';
-import { join } from 'path';
+import path, { join } from 'path';
+import { fileURLToPath } from 'url';
+
+const filepath = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(filepath);
 
 const docker = new Docker();
 const cachedContiners = {};
 
 // start or reuse (same name) a container
-async function startContainer(container_name) {
-    console.log(`starting container (${container_name})...`)
-    // Check for existing container
+// export async function startContainer(container_name) {
+//     console.log(`starting container (${container_name})...`)
+//     // Check for existing container
+//     const existing = await findContainerByName(container_name);
+//     if (existing) {
+//         console.log(`Found existing container: ${container_name}`);
+//         const info = await existing.inspect();
+
+//         if (info.State.Running) {
+//             console.log(`Container ${container_name} is already running`);
+//             return extractMetadata(info);
+//         } else {
+//             console.log(`Starting existing container: ${container_name}`);
+//             await existing.start();
+//             const updatedInfo = await existing.inspect();
+//             return extractMetadata(updatedInfo);
+//         }
+//     }
+
+//     // create a new container
+//     console.log('creating a new container ...')
+//     const envVars = [
+//         `INSTANCE_ID=${container_name}`,
+//     ];
+//     const container = await docker.createContainer({
+//         Image: 'zoom-bot',
+//         name: container_name,
+//         Tty: true,
+//         AttachStdout: true,
+//         AttachStderr: true,
+//         Env: envVars,
+//     });
+
+//     await container.start();
+//     console.log(`Container ${container_name} started`);
+//     streamLogs(container, container_name);
+//     console.log(`Container logs are being streamed to ${join(__dirname, '../../out/logs', `${container_name}.log`)}`);
+
+//     const info = await container.inspect();
+//     const metadata = extractMetadata(info);
+//     cachedContiners[container_name] = metadata;
+
+//     return metadata;
+// }
+
+const logDir = join(__dirname, './out/logs');
+if (!fstat.existsSync(logDir)) fstat.mkdirSync(logDir, { recursive: true });
+
+export async function startContainer(container_name) {
+    console.log(`➡️ Attempting to start container: ${container_name}`);
+
     const existing = await findContainerByName(container_name);
     if (existing) {
-        console.log(`Found existing container: ${container_name}`);
-        const info = await existing.inspect();
-
-        if (info.State.Running) {
+        const running = await isRunning(existing);
+        if (running) {
             console.log(`Container ${container_name} is already running`);
-            return extractMetadata(info);
+            const info = await existing.inspect();
+            const metadata = extractMetadata(info);
+            cachedContiners[container_name] = metadata;
+            return metadata;
         } else {
-            console.log(`Starting existing container: ${container_name}`);
+            console.log(`Container ${container_name} is not running. Starting it now...`);
             await existing.start();
-            const updatedInfo = await existing.inspect();
-            return extractMetadata(updatedInfo);
+            streamLogs(existing, container_name);
+            const info = await existing.inspect();
+            const metadata = extractMetadata(info);
+            cachedContiners[container_name] = metadata;
+            return metadata;
         }
     }
 
-    // create a new container
-    console.log('creating a new container ...')
+    console.log(`Creating a new container: ${container_name}`);
     const envVars = [
         `INSTANCE_ID=${container_name}`,
     ];
+
     const container = await docker.createContainer({
         Image: 'zoom-bot',
         name: container_name,
@@ -42,8 +98,33 @@ async function startContainer(container_name) {
 
     await container.start();
     console.log(`Container ${container_name} started`);
-    streamLogs(container, container_name);
-    console.log(`Container logs are being streamed to ${join(__dirname, '../../out/logs', `${container_name}.log`)}`);
+
+    // start log streaming
+    await new Promise((resolve, reject) => {
+        const logPath = join(logDir, `${container_name}.log`);
+        const logStream = createWriteStream(logPath, { flags: 'a' });
+
+        container.logs(
+            { follow: true, stdout: true, stderr: true, since: 0 },
+            (err, stream) => {
+                if (err) {
+                    console.error(`❌ Error attaching log stream: ${err.message}`);
+                    return reject(err);
+                }
+
+                stream.on('end', () => logStream.end());
+                stream.on('error', (err) => {
+                    console.error('❌ Log stream error:', err.message);
+                    reject(err);
+                });
+
+                stream.pipe(logStream);
+                console.log(`📦 Logs for '${container_name}' are being streamed to: ${logPath}`);
+
+                resolve(); // <- Wait until logs are attached before returning
+            }
+        );
+    });
 
     const info = await container.inspect();
     const metadata = extractMetadata(info);
@@ -52,7 +133,8 @@ async function startContainer(container_name) {
     return metadata;
 }
 
-async function deleteContainer(name) {
+
+export async function deleteContainer(name) {
     const container = await findContainerByName(name);
     if (!container) {
         return ({ message: "container does not exist" })
