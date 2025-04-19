@@ -13,52 +13,6 @@ const cachedContiners = {};
 
 const DOCKER_IMAGE_NAME = 'zoombot-zoomsdk'; // name of the docker image
 
-// start or reuse (same name) a container
-// export async function startContainer(container_name) {
-//     console.log(`starting container (${container_name})...`)
-//     // Check for existing container
-//     const existing = await findContainerByName(container_name);
-//     if (existing) {
-//         console.log(`Found existing container: ${container_name}`);
-//         const info = await existing.inspect();
-
-//         if (info.State.Running) {
-//             console.log(`Container ${container_name} is already running`);
-//             return extractMetadata(info);
-//         } else {
-//             console.log(`Starting existing container: ${container_name}`);
-//             await existing.start();
-//             const updatedInfo = await existing.inspect();
-//             return extractMetadata(updatedInfo);
-//         }
-//     }
-
-//     // create a new container
-//     console.log('creating a new container ...')
-//     const envVars = [
-//         `INSTANCE_ID=${container_name}`,
-//     ];
-//     const container = await docker.createContainer({
-//         Image: 'zoom-bot',
-//         name: container_name,
-//         Tty: true,
-//         AttachStdout: true,
-//         AttachStderr: true,
-//         Env: envVars,
-//     });
-
-//     await container.start();
-//     console.log(`Container ${container_name} started`);
-//     streamLogs(container, container_name);
-//     console.log(`Container logs are being streamed to ${join(__dirname, '../../out/logs', `${container_name}.log`)}`);
-
-//     const info = await container.inspect();
-//     const metadata = extractMetadata(info);
-//     cachedContiners[container_name] = metadata;
-
-//     return metadata;
-// }
-
 const logDir = join(__dirname, '../out/logs');
 if (!existsSync(logDir)) mkdirSync(logDir, { recursive: true });
 
@@ -276,7 +230,7 @@ async function handleMeetingEnded(container, name, logStream) {
 }
 
 async function ensureImageExists(imageName) {
-    const images = await docker.listContainers();
+    const images = await docker.listImages();
     const found = images.some(image => { return image.RepoTags && image.RepoTags.includes(`${imageName}:latest`) });
     const projectRoot = path.join(__dirname, '..');
 
@@ -288,6 +242,7 @@ async function ensureImageExists(imageName) {
     console.log(`Image ${imageName} not found. Building from docker file...`);
 
     return new Promise((resolve, reject) => {
+        console.log('Building Docker image from:', projectRoot);
         exec(`docker build -t ${imageName} .`, { cwd: projectRoot }, (err, stdout, stderr) => {
             if (err) {
                 console.error(`Error building image ${imageName}:`, err);
