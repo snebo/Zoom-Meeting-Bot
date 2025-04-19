@@ -159,7 +159,7 @@ async function findContainerByName(name) {
 }
 
 function getLogs(name) {
-    const logPath = join(__dirname, '../../out/logs', `${name}.log`);
+    const logPath = join(__dirname, '../../../out/logs', `${name}.log`);
     if (!existsSync(logPath)) throw new Error('Log file not found');
     return readFileSync(logPath, 'utf-8')
 }
@@ -184,7 +184,7 @@ function streamLogs(container, name) {
     console.log(`Setting up log streaming for container ${name}...`);
 
     // Create log directory if it doesn't exist
-    const logDir = join(__dirname, '../../out/logs');
+    const logDir = join(__dirname, '../../../out/logs');
     if (!existsSync(logDir)) {
         mkdirSync(logDir, { recursive: true });
     }
