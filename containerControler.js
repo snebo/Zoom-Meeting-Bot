@@ -46,8 +46,6 @@ export async function startContainer(container_name) {
 
     await container.start();
 
-    registry.update(container_name, { status: 'starting' });
-
     console.log(`Container ${container_name} started`);
     console.log(`Log streaming started for container ${container_name}`);
 
