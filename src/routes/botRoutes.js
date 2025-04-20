@@ -69,7 +69,7 @@ router.post('/join-meeting', limiter, async (req, res) => {
         // save meeting metadata
         registry.save(meeting_metadata);
 
-        res.json(get(unique_container_name)); // return the meeting metadata
+        res.json(registry.get(unique_container_name)); // return the meeting metadata
     }
     catch (err) {
         console.error(err);
