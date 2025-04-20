@@ -2,7 +2,8 @@ services:
   zoomsdk: &zoomsdk
     build: ./
     platform: linux/amd64
-    container_name: "zoomsdk_${INSTANCE_ID}" # Unique container name per instance
+    image: zoombot-zoomsdk
+    container_name: 'zoomsdk_${INSTANCE_ID}' # Unique container name per instance
     environment:
       - INSTANCE_ID=${INSTANCE_ID} # Pass instance ID to environment
       - display-name=${display-name}
@@ -12,4 +13,4 @@ services:
     volumes:
       - .:/tmp/meeting-sdk-linux-sample
     ports:
-      - "3000:3000"
+      - '3000:3000'
