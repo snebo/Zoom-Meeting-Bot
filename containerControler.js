@@ -9,12 +9,14 @@ import { fileURLToPath } from 'url';
 const filepath = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(filepath);
 
+const projectRoot = path.join(__dirname);
+
 const docker = new Docker();
 const cachedContiners = {};
 
 const DOCKER_IMAGE_NAME = 'zoombot-zoomsdk'; // name of the docker image
 
-const logDir = join(__dirname, '../out/logs');
+const logDir = join(projectRoot, '/out/logs');
 if (!existsSync(logDir)) mkdirSync(logDir, { recursive: true });
 
 export async function startContainer(container_name) {
@@ -147,7 +149,7 @@ function streamLogs(container, name) {
     console.log(`Setting up log streaming for container ${name}...`);
 
     // Create log directory if it doesn't exist
-    const logDir = join(__dirname, './out/logs');
+    const logDir = join(projectRoot, './out/logs');
     if (!existsSync(logDir)) {
         mkdirSync(logDir, { recursive: true });
     }
@@ -246,8 +248,6 @@ async function ensureImageExists(imageName) {
     }
 
     console.log(`Image ${imageName} not found. Building from docker file...`);
-
-    const projectRoot = path.join(__dirname);
     const tarStream = await docker.buildImage({
         context: projectRoot,
         src: ['Dockerfile', 'compose.yaml', 'bin', 'src', 'package.json', 'out', 'lib']
