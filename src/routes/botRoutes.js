@@ -3,7 +3,7 @@ import fs, { writeFileSync } from 'fs'; // import fs to read toml files
 import path, { join } from 'path'; // import path to join paths
 import toml from 'toml'; // import toml to parse toml files
 import { fileURLToPath } from 'url';
-import { get, save } from '../registry.js'; // import registry to save meeting data
+import { registry } from '../registry.js'; // import registry to save meeting data
 const router = Router();
 
 // get __dirnaem functionality
@@ -67,7 +67,8 @@ router.post('/join-meeting', limiter, async (req, res) => {
         const meeting_metadata = await joinZoomMeeting(unique_container_name);
 
         // save meeting metadata
-        save(meeting_metadata)
+        registry.save(meeting_metadata);
+
         res.json(get(unique_container_name)); // return the meeting metadata
     }
     catch (err) {
@@ -78,7 +79,7 @@ router.post('/join-meeting', limiter, async (req, res) => {
 
 router.get('/meetings/:name', (req, res) => {
     const meeting_name = req.params.name;
-    const info = get(meeting_name);
+    const info = registry.get(meeting_name);
     if (!info) {
         return res.status(400).json({ message: 'meeting not found' });
     }

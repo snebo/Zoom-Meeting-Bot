@@ -1,10 +1,9 @@
 import { exec } from 'child_process'; // for building the docker container
 import Docker from 'dockerode'; // preferring this over child processes
 import { createWriteStream, existsSync, mkdirSync, readFileSync } from 'fs';
-import { register } from 'module';
 import path, { join } from 'path';
-import tar from 'tar-fs';
 import { fileURLToPath } from 'url';
+import { registry } from './src/registry.js';
 
 const filepath = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(filepath);
@@ -12,7 +11,6 @@ const __dirname = path.dirname(filepath);
 const projectRoot = path.join(__dirname);
 
 const docker = new Docker();
-const cachedContiners = {};
 
 const DOCKER_IMAGE_NAME = 'zoombot-zoomsdk'; // name of the docker image
 
@@ -24,26 +22,6 @@ export async function startContainer(container_name) {
 
     await ensureImageExists(DOCKER_IMAGE_NAME);
     console.log("finished checking for image");
-
-    // const existing = await findContainerByName(container_name);
-    // if (existing) {
-    //     const running = await isRunning(existing);
-    //     if (running) {
-    //         console.log(`Container ${container_name} is already running`);
-    //         const info = await existing.inspect();
-    //         const metadata = extractMetadata(info);
-    //         cachedContiners[container_name] = metadata;
-    //         return metadata;
-    //     } else {
-    //         console.log(`Container ${container_name} is not running. Starting it now...`);
-    //         await existing.start();
-    //         streamLogs(existing, container_name);
-    //         const info = await existing.inspect();
-    //         const metadata = extractMetadata(info);
-    //         cachedContiners[container_name] = metadata;
-    //         return metadata;
-    //     }
-    // }
 
     console.log(`Creating a new container: ${container_name}`);
     const envVars = [
@@ -62,45 +40,21 @@ export async function startContainer(container_name) {
             }
         },
         ExposedPorts: {
-            "3000/tcp": {}
+            "3000/tcp": {} //TODO: this should be dynamic
         }
     });
 
     await container.start();
+
+    registry.update(container_name, { status: 'starting' });
+
     console.log(`Container ${container_name} started`);
-
-    // start log streaming
-    // await new Promise((resolve, reject) => {
-    //     const logPath = join(logDir, `${container_name}.log`);
-    //     const logStream = createWriteStream(logPath, { flags: 'a' });
-
-    //     container.logs(
-    //         { follow: true, stdout: true, stderr: true, since: 0 },
-    //         (err, stream) => {
-    //             if (err) {
-    //                 console.error(`❌ Error attaching log stream: ${err.message}`);
-    //                 return reject(err);
-    //             }
-
-    //             stream.on('end', () => logStream.end());
-    //             stream.on('error', (err) => {
-    //                 console.error('❌ Log stream error:', err.message);
-    //                 reject(err);
-    //             });
-
-    //             stream.pipe(logStream);
-    //             console.log(`📦 Logs for '${container_name}' are being streamed to: ${logPath}`);
-
-    //             resolve(); // <- Wait until logs are attached before returning
-    //         }
-    //     );
-    // });
     console.log(`Log streaming started for container ${container_name}`);
+
     streamLogs(container, container_name);
 
     const info = await container.inspect();
     const metadata = extractMetadata(info);
-    cachedContiners[container_name] = metadata;
 
     return metadata;
 }
@@ -140,7 +94,7 @@ function extractMetadata(info) {
     return {
         name,
         containerId: info.Id,
-        status: info.State.Status,
+        status: 'starting',
         startTime: info.State.StartedAt,
         logPath: `logs/${name}.log`,
     };
@@ -186,6 +140,16 @@ function streamLogs(container, name) {
 
                 // Check each complete line for our keyword
                 for (const line of lines) {
+                    if (line.includes("mark_for_joining_meeting")) {
+                        console.log(`✅ Meeting started detected in container`);
+                        // TODO: logic for update the meeting status to running
+                        try {
+                            registry.update(name, { status: 'running' });
+                        } catch (err) {
+                            console.log("unable to update status: ", err);
+                        }
+                    }
+
                     if (!meetingEndedDetected && line.includes("✅ meeting ended")) {
                         console.log(`🔚 Meeting ended detected in container ${name}!`);
                         meetingEndedDetected = true;
@@ -197,26 +161,6 @@ function streamLogs(container, name) {
                         break;
                     }
                 }
-            });
-
-            stream.on('end', () => {
-                // Check the pending data one last time
-                if (!meetingEndedDetected && pendingData.includes("✅ meeting ended")) {
-                    console.log(`🔚 Meeting ended detected in container ${name} at stream end!`);
-                    meetingEndedDetected = true;
-
-                    handleMeetingEnded(container, name, logStream).catch(err => {
-                        console.error(`Error during meeting ended cleanup: ${err.message}`);
-                    });
-                }
-
-                console.log(`Log stream ended for ${name}`);
-                logStream.end();
-            });
-
-            stream.on('error', (err) => {
-                console.error(`Log stream error for ${name}:`, err.message);
-                logStream.end();
             });
         }
     );
@@ -240,7 +184,7 @@ async function handleMeetingEnded(container, name, logStream) {
         // 3. Record that the meeting has ended
         console.log(`📋 Recording meeting ended for container ${name}...`);
         //post-meeting checks
-        register.update(name, { status: 'ended' });
+        registry.update(name, { status: 'ended' });
 
         // 4. Stop the container
         console.log(`🛑 Stopping container ${name}...`);
