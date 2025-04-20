@@ -25,25 +25,25 @@ export async function startContainer(container_name) {
     await ensureImageExists(DOCKER_IMAGE_NAME);
     console.log("finished checking for image");
 
-    const existing = await findContainerByName(container_name);
-    if (existing) {
-        const running = await isRunning(existing);
-        if (running) {
-            console.log(`Container ${container_name} is already running`);
-            const info = await existing.inspect();
-            const metadata = extractMetadata(info);
-            cachedContiners[container_name] = metadata;
-            return metadata;
-        } else {
-            console.log(`Container ${container_name} is not running. Starting it now...`);
-            await existing.start();
-            streamLogs(existing, container_name);
-            const info = await existing.inspect();
-            const metadata = extractMetadata(info);
-            cachedContiners[container_name] = metadata;
-            return metadata;
-        }
-    }
+    // const existing = await findContainerByName(container_name);
+    // if (existing) {
+    //     const running = await isRunning(existing);
+    //     if (running) {
+    //         console.log(`Container ${container_name} is already running`);
+    //         const info = await existing.inspect();
+    //         const metadata = extractMetadata(info);
+    //         cachedContiners[container_name] = metadata;
+    //         return metadata;
+    //     } else {
+    //         console.log(`Container ${container_name} is not running. Starting it now...`);
+    //         await existing.start();
+    //         streamLogs(existing, container_name);
+    //         const info = await existing.inspect();
+    //         const metadata = extractMetadata(info);
+    //         cachedContiners[container_name] = metadata;
+    //         return metadata;
+    //     }
+    // }
 
     console.log(`Creating a new container: ${container_name}`);
     const envVars = [
@@ -70,31 +70,33 @@ export async function startContainer(container_name) {
     console.log(`Container ${container_name} started`);
 
     // start log streaming
-    await new Promise((resolve, reject) => {
-        const logPath = join(logDir, `${container_name}.log`);
-        const logStream = createWriteStream(logPath, { flags: 'a' });
+    // await new Promise((resolve, reject) => {
+    //     const logPath = join(logDir, `${container_name}.log`);
+    //     const logStream = createWriteStream(logPath, { flags: 'a' });
 
-        container.logs(
-            { follow: true, stdout: true, stderr: true, since: 0 },
-            (err, stream) => {
-                if (err) {
-                    console.error(`❌ Error attaching log stream: ${err.message}`);
-                    return reject(err);
-                }
+    //     container.logs(
+    //         { follow: true, stdout: true, stderr: true, since: 0 },
+    //         (err, stream) => {
+    //             if (err) {
+    //                 console.error(`❌ Error attaching log stream: ${err.message}`);
+    //                 return reject(err);
+    //             }
 
-                stream.on('end', () => logStream.end());
-                stream.on('error', (err) => {
-                    console.error('❌ Log stream error:', err.message);
-                    reject(err);
-                });
+    //             stream.on('end', () => logStream.end());
+    //             stream.on('error', (err) => {
+    //                 console.error('❌ Log stream error:', err.message);
+    //                 reject(err);
+    //             });
 
-                stream.pipe(logStream);
-                console.log(`📦 Logs for '${container_name}' are being streamed to: ${logPath}`);
+    //             stream.pipe(logStream);
+    //             console.log(`📦 Logs for '${container_name}' are being streamed to: ${logPath}`);
 
-                resolve(); // <- Wait until logs are attached before returning
-            }
-        );
-    });
+    //             resolve(); // <- Wait until logs are attached before returning
+    //         }
+    //     );
+    // });
+    console.log(`Log streaming started for container ${container_name}`);
+    streamLogs(container, container_name);
 
     const info = await container.inspect();
     const metadata = extractMetadata(info);
@@ -146,12 +148,6 @@ function extractMetadata(info) {
 
 function streamLogs(container, name) {
     console.log(`Setting up log streaming for container ${name}...`);
-
-    // Create log directory if it doesn't exist
-    const logDir = join(projectRoot, './out/logs');
-    if (!existsSync(logDir)) {
-        mkdirSync(logDir, { recursive: true });
-    }
 
     const logPath = join(logDir, `${name}.log`);
     const logStream = createWriteStream(logPath, { flags: 'a' });
