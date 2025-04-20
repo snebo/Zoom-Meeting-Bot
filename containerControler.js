@@ -159,38 +159,57 @@ function streamLogs(container, name) {
     // Buffer to check for "meeting ended" text
     let logBuffer = '';
 
+    // Debug counter
+    let chunkCount = 0;
+
     container.logs(
         { follow: true, stdout: true, stderr: true, since: 0 },
         (err, stream) => {
             if (err) {
                 return console.error(`Log error for ${name}:`, err.message);
             }
+
             // Store stream reference for later cleanup
             container.logStream = stream;
 
             stream.on('data', chunk => {
-                const logText = chunk.toString();
+                chunkCount++;
+                const logText = chunk.toString('utf8');
+
+                // Debug logging to see what's being received
+                console.log(`[${name} #${chunkCount}]: ${logText.replace(/\n/g, '\\n')}`);
 
                 // Write to log file
                 logStream.write(logText);
 
                 // Add to buffer and check for "meeting ended"
                 logBuffer += logText;
-                if (logBuffer.includes("✅ meeting ended")) {
-                    console.log(`🔚 Meeting ended detected in container ${name}`);
+
+                // Check for keyword in a way that handles split chunks
+                if (logBuffer.indexOf("✅ meeting ended") !== -1) {
+                    console.log(`🔚 Meeting ended detected in container ${name}!`);
                     handleMeetingEnded(container, name, logStream).catch(err => {
                         console.error(`Error during meeting ended cleanup: ${err.message}`);
                     });
+
+                    // Clear buffer after detection to avoid repeated triggers
+                    logBuffer = '';
                 }
 
-                // Keep buffer size manageable
-                if (logBuffer.length > 10000) {
-                    logBuffer = logBuffer.slice(-5000);
+                // Keep buffer size manageable but large enough to catch split phrases
+                if (logBuffer.length > 20000) {
+                    // Keep the last 10KB to ensure we don't cut off a potential match
+                    logBuffer = logBuffer.slice(-10000);
                 }
             });
 
             stream.on('end', () => {
-                console.log(`Log stream ended for container ${name}`);
+                console.log(`Log stream ended for ${name}`);
+                logStream.end();
+            });
+
+            stream.on('error', (err) => {
+                console.error(`Log stream error for ${name}:`, err.message);
                 logStream.end();
             });
         }
