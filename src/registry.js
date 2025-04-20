@@ -1,4 +1,5 @@
 const createRegistry = () => {
+    // TODO: data is not consistent accross saves and uses
     const registry = {
         "Qlip_Bot1234": {
             status: 'running',

@@ -28,6 +28,7 @@ export async function startContainer(container_name) {
         `INSTANCE_ID=${container_name}`,
     ];
 
+    const containerPort = "3000/tcp";
     const container = await docker.createContainer({
         Image: 'zoombot-zoomsdk',
         name: container_name,
@@ -36,11 +37,11 @@ export async function startContainer(container_name) {
         HostConfig: {
             Binds: [`${projectRoot}:/tmp/meeting-sdk-linux-sample`],
             PortBindings: {
-                "3000/tcp": [{ HostPort: "3000" }]
+                [containerPort]: [{ HostPort: "" }] // blank means docker can assign whatever
             }
         },
         ExposedPorts: {
-            "3000/tcp": {} //TODO: this should be dynamic
+            [containerPort]: {}
         }
     });
 
@@ -52,7 +53,12 @@ export async function startContainer(container_name) {
     streamLogs(container, container_name);
 
     const info = await container.inspect();
+
+    // add the port it was assigned to metadata
+    const hostPort = info.NetworkSettings.Ports[containerPort][0].HostPort;
+
     const metadata = extractMetadata(info);
+    metadata.hostPort = hostPort;
 
     return metadata;
 }
