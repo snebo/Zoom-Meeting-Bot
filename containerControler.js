@@ -156,11 +156,8 @@ function streamLogs(container, name) {
     const logPath = join(logDir, `${name}.log`);
     const logStream = createWriteStream(logPath, { flags: 'a' });
 
-    // Buffer to check for "meeting ended" text
-    let logBuffer = '';
-
-    // Debug counter
-    let chunkCount = 0;
+    // Flag to track if we've already detected the meeting ended
+    let meetingEndedDetected = false;
 
     container.logs(
         { follow: true, stdout: true, stderr: true, since: 0 },
@@ -172,38 +169,51 @@ function streamLogs(container, name) {
             // Store stream reference for later cleanup
             container.logStream = stream;
 
-            stream.on('data', chunk => {
-                chunkCount++;
-                const logText = chunk.toString('utf8');
+            // Use a more robust implementation that processes whole lines
+            let pendingData = '';
 
-                // Debug logging to see what's being received
-                console.log(`[${name} #${chunkCount}]: ${logText.replace(/\n/g, '\\n')}`);
+            stream.on('data', chunk => {
+                const logText = chunk.toString('utf8');
 
                 // Write to log file
                 logStream.write(logText);
 
-                // Add to buffer and check for "meeting ended"
-                logBuffer += logText;
+                // Also print to console for debugging
+                console.log(`[${name}]: ${logText.trim()}`);
 
-                // Check for keyword in a way that handles split chunks
-                if (logBuffer.indexOf("✅ meeting ended") !== -1) {
-                    console.log(`🔚 Meeting ended detected in container ${name}!`);
-                    handleMeetingEnded(container, name, logStream).catch(err => {
-                        console.error(`Error during meeting ended cleanup: ${err.message}`);
-                    });
+                // Process the data line by line to handle newlines correctly
+                pendingData += logText;
+                const lines = pendingData.split('\n');
 
-                    // Clear buffer after detection to avoid repeated triggers
-                    logBuffer = '';
-                }
+                // Keep the last line which might be incomplete
+                pendingData = lines.pop() || '';
 
-                // Keep buffer size manageable but large enough to catch split phrases
-                if (logBuffer.length > 20000) {
-                    // Keep the last 10KB to ensure we don't cut off a potential match
-                    logBuffer = logBuffer.slice(-10000);
+                // Check each complete line for our keyword
+                for (const line of lines) {
+                    if (!meetingEndedDetected && line.includes("✅ meeting ended")) {
+                        console.log(`🔚 Meeting ended detected in container ${name}!`);
+                        meetingEndedDetected = true;
+
+                        handleMeetingEnded(container, name, logStream).catch(err => {
+                            console.error(`Error during meeting ended cleanup: ${err.message}`);
+                        });
+
+                        break;
+                    }
                 }
             });
 
             stream.on('end', () => {
+                // Check the pending data one last time
+                if (!meetingEndedDetected && pendingData.includes("✅ meeting ended")) {
+                    console.log(`🔚 Meeting ended detected in container ${name} at stream end!`);
+                    meetingEndedDetected = true;
+
+                    handleMeetingEnded(container, name, logStream).catch(err => {
+                        console.error(`Error during meeting ended cleanup: ${err.message}`);
+                    });
+                }
+
                 console.log(`Log stream ended for ${name}`);
                 logStream.end();
             });
