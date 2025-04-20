@@ -140,7 +140,7 @@ function streamLogs(container, name) {
 
                 // Check each complete line for our keyword
                 for (const line of lines) {
-                    if (line.includes("mark_for_joining_meeting")) {
+                    if (line.includes("⏳ connecting to the meeting")) {
                         console.log(`✅ Meeting started detected in container`);
                         // TODO: logic for update the meeting status to running
                         try {
