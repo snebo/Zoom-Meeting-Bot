@@ -51,9 +51,19 @@ router.post('/join-meeting', limiter, async (req, res) => {
         if (meeting_password) config['password'] = meeting_password;
         config.RawAudio['file'] = `${unique_container_name}_audio_rec.pcm`;
 
+        // authentcate user
+        if (refresh_token) {
+            const tokens = await getRefreshToken(refresh_token);
+            const zac_token = await getZakToken(tokens.access_token);
+
+            if (!(zac_token === '')) {
+                config['zak'] = zac_token;
+            }
+        }
+
         // save registry data
         console.log("saving initial instance")
-        registry.save(unique_container_name, {
+        registry.save({
             name: unique_container_name,
             "request_made_at": new Date().toISOString(),
             "config": {
@@ -69,17 +79,7 @@ router.post('/join-meeting', limiter, async (req, res) => {
             },
             "file_name": `${unique_container_name}_audio_rec.pcm`,
         })
-
-        // authentcate user
-        if (refresh_token) {
-            const tokens = await getRefreshToken(refresh_token);
-            const zac_token = await getZakToken(tokens.access_token);
-
-            if (!(zac_token === '')) {
-                config['zak'] = zac_token;
-            }
-        }
-
+        console.log("metadata = ", registry.get(unique_container_name))
 
         console.log('config:', config)
 
