@@ -35,14 +35,14 @@ app.get('/', (req, res) => {
 
 app.get('/audio-transcribe', async (req, res) => {
     try {
-        const fileName = 'example.pcm';
+        const fileName = 'Qlip_example.pcm';
         const audioFilePath = path.join(__dirname, 'out');
         const result = await getFile(audioFilePath, fileName);
 
         console.log(`filepath: ${result}`)
-        const transciption = transcribeAudio(result);
+        const transciption = await transcribeAudio(result);
         res.json({
-            captions: transciption.text,
+            captions: transciption,
             audioFile: result
         })
     } catch (error) {

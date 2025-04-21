@@ -3,7 +3,7 @@ import Docker from 'dockerode'; // preferring this over child processes
 import { createWriteStream, existsSync, mkdirSync, readFileSync } from 'fs';
 import path, { join } from 'path';
 import { fileURLToPath } from 'url';
-import { transcribeAudio } from './audio-handler.js';
+import { getFile, transcribeAudio } from './audio-handler.js';
 import { registry } from './src/registry.js';
 
 const filepath = fileURLToPath(import.meta.url);
@@ -289,16 +289,16 @@ async function ensureImageExists(imageName) {
 }
 
 async function startCaptionProcessing(container_name) {
-    // audioFilePath = path.join(projectRoot, 'out');
-    // audio_file_name = registry.get(container_name).file_name;
+    const FilePath = path.join(projectRoot, 'out');
+    const file_name = registry.get(container_name).file_name;
 
-    // const audioFilePath = await getFile(audioFilePath, container_name);
-    // const renamedFile = audioFilePath.replace('.pcm', '.wav');
+    try {
+        const audio_file_path = await getFile(FilePath, file_name);
 
-    // await convertPcmToWav(audioFilePath, renamedFile);
-    // if (existsSync(renamedFile)) {
-    //     const transcript = await transcribeAudio(renamedFile);
-    //     console.log(`transcribing audio file ${renamedFile}`);
-    //     registry.update(container_name, { captions: transcript });
-    // }
+        const transcription = await transcribeAudio(audio_file_path);
+        console.log(`Transcribing audio file ${audio_file_path}`);
+        registry.update(container_name, { captions: transcription });
+    } catch (err) {
+        console.error(`Error transcribing audio file: ${err.message}`);
+    }
 }

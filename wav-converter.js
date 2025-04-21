@@ -12,8 +12,8 @@ import { promisify } from 'util';
 
 export class AudioProcessor {
     constructor(options = {}) {
-        this.sampleRate = options.sampleRate || 44100;
-        this.bitsPerSample = options.bitsPerSample || 16;
+        this.sampleRate = options.sampleRate || 32000;
+        this.bitsPerSample = options.bitsPerSample || 14;
         this.channels = options.channels || 1;
         this.inputSampleRate = options.inputSampleRate || this.sampleRate;
         this.blockAlign = (this.bitsPerSample / 8) * this.channels;
