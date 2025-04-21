@@ -18,11 +18,16 @@ app.use(json()); // for parsing application/json
 app.set('trust proxy', ['loopback', 'linklocal', 'uniquelocal']); // trust only local addresses
 
 // setup CORS
-app.use(cors({
-    origin: '*',
-    methods: ['GET', 'POST', 'PUT', 'DELETE'],
-    allowedHeaders: ['Content-Type', 'Authorization']
-}));
+// app.use(cors({
+//     origin: '*',
+//     methods: ['GET', 'POST', 'PUT', 'DELETE'],
+//     allowedHeaders: ['Content-Type', 'Authorization']
+// }));
+app.use((req, res, next) => {
+    res.header("Access-Control-Allow-Origin", "*"); // Allow all origins
+    res.header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS"); // Allow specific methods
+    res.header("Access-Control-Allow-Headers", "Origin, X-Requested-With, Content-Type, Accept,ngrok-skip-browser-warning");
+})
 
 // setup middleware
 app.use(urlencoded({ extended: true })); // for parsing application/x-www-form-urlencoded

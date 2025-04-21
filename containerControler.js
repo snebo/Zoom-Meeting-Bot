@@ -94,8 +94,7 @@ async function isRunning(container) {
     return data.State.Running;
 }
 
-function extractMetadata(info) {
-    const name = info.Name.replace('/', '');
+function extractMetadata(containerInfo) {
     return {
         // Container details
         id: containerInfo.Id,
