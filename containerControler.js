@@ -57,10 +57,10 @@ export async function startContainer(container_name) {
     // add the port it was assigned to metadata
     const hostPort = info.NetworkSettings.Ports[containerPort][0].HostPort;
 
-    const metadata = extractMetadata(info);
-    metadata.hostPort = hostPort;
+    const containerInfo = extractMetadata(info);
+    containerInfo.hostPort = hostPort;
 
-    return metadata;
+    return containerInfo;
 }
 
 export async function deleteContainer(name) {
@@ -96,11 +96,13 @@ async function isRunning(container) {
 function extractMetadata(info) {
     const name = info.Name.replace('/', '');
     return {
-        name,
-        containerId: info.Id,
-        status: 'starting',
-        startTime: info.State.StartedAt,
-        logPath: `logs/${name}.log`,
+        // Container details
+        id: containerInfo.Id,
+        name: containerInfo.Name.replace('/', ''),
+        status: containerInfo.State.Status,
+        created: containerInfo.Created,
+        hostPort: containerInfo.NetworkSettings.Ports['3000/tcp'] ?
+            containerInfo.NetworkSettings.Ports['3000/tcp'][0].HostPort : null,
     };
 }
 
@@ -142,18 +144,21 @@ function streamLogs(container, name) {
                 // Keep the last line which might be incomplete
                 pendingData = lines.pop() || '';
 
+                // save loged users
+                const pendingParticipant = {};
+
                 // Check each complete line for our keyword
                 for (const line of lines) {
+                    // check for meeting start
                     if (line.includes("⏳ connecting to the meeting")) {
                         console.log(`✅ Meeting started detected in container`);
-                        // TODO: logic for update the meeting status to running
                         try {
                             registry.update(name, { status: 'running' });
                         } catch (err) {
                             console.log("unable to update status: ", err);
                         }
                     }
-
+                    // check for meeting end
                     if (!meetingEndedDetected && line.includes("✅ meeting ended")) {
                         console.log(`🔚 Meeting ended detected in container ${name}!`);
                         meetingEndedDetected = true;
@@ -164,6 +169,36 @@ function streamLogs(container, name) {
 
                         break;
                     }
+                    // save participants
+                    // first get their ids
+                    const participantId = line.match(/Participant ID: (\d+)/);
+                    const participantName = line.match(/Participant Name: (.+)/);
+                    if (participantId && participantName) {
+                        const id = participantId[1];
+                        const p_name = participantName[1];
+
+                        const meeting_data = registry.get(name) || { participants: { total_count: 0, list: [] } };
+                        // check if the user is already in the list
+                        if (pendingParticipant[id]) {
+                            console.log(`User ${p_name} (${id}) already logged.`);
+                        } else {
+                            pendingParticipant[id] = p_name;
+                            console.log(`User ${p_name} (${id}) logged.`);
+                            meeting_data.participants.list.push({
+                                id: id,
+                                name: p_name,
+                            });
+
+                            meeting_data.participants.total_count++;
+                        }
+                        // clear the participant id
+                        participantId = null;
+                        participantName = null;
+
+                        // appednd and update the registry
+                        registry.update(name, meeting_data)
+                    }
+
                 }
             });
         }

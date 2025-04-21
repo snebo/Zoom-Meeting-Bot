@@ -33,9 +33,8 @@ router.get('/example', (req, res) => {
 
 // join a meeting
 router.post('/join-meeting', limiter, async (req, res) => {
+    const unique_container_name = `QlipBot-${Date.now()}`;
     try { // start the container
-        //create a unique name for the container and log
-        const unique_container_name = `QlipBot-${Date.now()}`;
         console.log(`starting container (${unique_container_name})...`)
 
         // get request values
@@ -51,6 +50,24 @@ router.post('/join-meeting', limiter, async (req, res) => {
         if (meeting_id) config['meeting-id'] = meeting_id;
         if (meeting_password) config['password'] = meeting_password;
 
+        // save registry data
+        registry.save(unique_container_name, {
+            name: unique_container_name,
+            "request_made_at": new Date().toISOString(),
+            "config": {
+                display_name: display_name,
+                join_url: join_url,
+                meeting_id: meeting_id,
+                password: meeting_password,
+            },
+            "meeting": {
+                status: 'connecting', // connecting, connected, ended, failed
+                start_time: null,
+                end_time: null,
+            }
+        })
+
+        // authentcate user
         if (refresh_token) {
             const tokens = await getRefreshToken(refresh_token);
             const zac_token = await getZakToken(tokens.access_token);
@@ -59,20 +76,22 @@ router.post('/join-meeting', limiter, async (req, res) => {
                 config['zak'] = zac_token;
             }
         }
+
         config.RawAudio['file'] = `${unique_container_name}_audio_rec.pcm`;
         console.log('config:', config)
 
         writeFileSync(CONFIG_PATH, tomlify(config, { space: 2 }));
 
-        const meeting_metadata = await joinZoomMeeting(unique_container_name);
-
-        // save meeting metadata
-        registry.save(meeting_metadata);
+        const containerInfo = await joinZoomMeeting(unique_container_name);
 
         res.json(registry.get(unique_container_name)); // return the meeting metadata
+
+        // save meeting metadata
+        registry.update(unique_container_name, containerInfo); // update with container metadata
     }
     catch (err) {
         console.error(err);
+        registry.update(unique_container_name, { status: 'failed' });
         res.status(500).json({ error: `Failed to start Bot. error ${err}` });
     }
 })
