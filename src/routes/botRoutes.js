@@ -52,6 +52,7 @@ router.post('/join-meeting', limiter, async (req, res) => {
         config.RawAudio['file'] = `${unique_container_name}_audio_rec.pcm`;
 
         // save registry data
+        console.log("saving initial instance")
         registry.save(unique_container_name, {
             name: unique_container_name,
             "request_made_at": new Date().toISOString(),
