@@ -49,6 +49,7 @@ router.post('/join-meeting', limiter, async (req, res) => {
         if (join_url) config['join-url'] = join_url;
         if (meeting_id) config['meeting-id'] = meeting_id;
         if (meeting_password) config['password'] = meeting_password;
+        config.RawAudio['file'] = `${unique_container_name}_audio_rec.pcm`;
 
         // save registry data
         registry.save(unique_container_name, {
@@ -64,7 +65,8 @@ router.post('/join-meeting', limiter, async (req, res) => {
                 status: 'connecting', // connecting, connected, ended, failed
                 start_time: null,
                 end_time: null,
-            }
+            },
+            "file_name": `${unique_container_name}_audio_rec.pcm`,
         })
 
         // authentcate user
@@ -77,7 +79,7 @@ router.post('/join-meeting', limiter, async (req, res) => {
             }
         }
 
-        config.RawAudio['file'] = `${unique_container_name}_audio_rec.pcm`;
+
         console.log('config:', config)
 
         writeFileSync(CONFIG_PATH, tomlify(config, { space: 2 }));

@@ -3,6 +3,7 @@ import Docker from 'dockerode'; // preferring this over child processes
 import { createWriteStream, existsSync, mkdirSync, readFileSync } from 'fs';
 import path, { join } from 'path';
 import { fileURLToPath } from 'url';
+import { audioFilePath, getFile } from './audio-handler.js';
 import { registry } from './src/registry.js';
 
 const filepath = fileURLToPath(import.meta.url);
@@ -235,8 +236,8 @@ async function handleMeetingEnded(container, name, logStream) {
 
         console.log(`✅ Cleanup completed for ${name}`);
 
-        // 6. Any additional post-meeting processing you need
-        // postMeetingProcessing(name);
+        // 6. Any additional post-meeting processing
+        startCaptionProcessing(name)
 
         return true;
     } catch (error) {
@@ -285,4 +286,19 @@ async function ensureImageExists(imageName) {
             resolve();
         });
     });
+}
+
+async function startCaptionProcessing(container_name) {
+    audioFilePath = path.join(projectRoot, 'out');
+    audio_file_name = registry.get(container_name).file_name;
+
+    const audioFilePath = await getFile(audioFilePath, container_name);
+    const renamedFile = audioFilePath.replace('.pcm', '.wav');
+
+    await convertPcmToWav(audioFilePath, renamedFile);
+    if (existsSync(renamedFile)) {
+        const transcript = await transcribeAudio(renamedFile);
+        console.log(`transcribing audio file ${renamedFile}`);
+        registry.update(container_name, { captions: transcript });
+    }
 }
