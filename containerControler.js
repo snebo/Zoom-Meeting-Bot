@@ -153,7 +153,7 @@ function streamLogs(container, name) {
                     if (line.includes("⏳ connecting to the meeting")) {
                         console.log(`✅ Meeting started detected in container`);
                         try {
-                            registry.update(name, { status: 'running' });
+                            registry.update(name, { status: 'connected' });
                         } catch (err) {
                             console.log("unable to update status: ", err);
                         }
