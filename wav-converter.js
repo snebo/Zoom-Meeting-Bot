@@ -1,51 +1,139 @@
-const fs = require('fs').promises;
-const basic_fs = require('fs')
+// handles processing -> converting -> chunking
+// returns an array of files (paths) that would be transcribed
 
-class WavConverter {
+
+import * as basic_fs from 'fs';
+import fs from 'fs/promises';
+import path from 'path';
+
+// other formats conversion
+import { exec } from 'child_process';
+import { promisify } from 'util';
+
+export class AudioProcessor {
     constructor(options = {}) {
         this.sampleRate = options.sampleRate || 44100;
         this.bitsPerSample = options.bitsPerSample || 16;
         this.channels = options.channels || 1;
-        this.inputSampleRate = options.inputSampleRate || this.sampleRate; // New parameter
+        this.inputSampleRate = options.inputSampleRate || this.sampleRate;
         this.blockAlign = (this.bitsPerSample / 8) * this.channels;
         this.byteRate = this.sampleRate * this.blockAlign;
     }
 
-    async splitAndConvertPCM(inputPath, outputPrefix, chunkSizeInSeconds = 10) {
+    /**
+     * Process an audio file for transcription
+     * - Converts PCM to WAV if needed
+     * - Splits into smaller chunks if needed for Whisper
+     * @param {string} inputPath - Input audio file path
+     * @param {string} outputDir - Directory for output files
+     * @param {number} maxChunkSizeInSeconds - Maximum chunk size for Whisper
+     * @returns {Promise<string[]>} Array of WAV file paths ready for transcription
+     */
+    async prepareAudioForTranscription(inputPath, outputDir, maxChunkSizeInSeconds = 300) {
         try {
-            // Read the PCM file
-            if (!basic_fs.existsSync(inputPath)) {
-                return 0;
-            }
-            const pcmData = await fs.readFile(inputPath);
+            const fileExt = path.extname(inputPath).toLowerCase(); // get the extension
+            const baseName = path.basename(inputPath, fileExt); // add the extension to the file name
+            const outputPrefix = path.join(outputDir, baseName); // filepath_/basename.ext
 
-            // Calculate chunk size in bytes based on input sample rate
-            const bytesPerSecond = this.inputSampleRate * this.blockAlign;
-            const chunkSize = bytesPerSecond * chunkSizeInSeconds;
-
-            // Split into chunks
-            const chunks = [];
-            for (let i = 0; i < pcmData.length; i += chunkSize) {
-                chunks.push(pcmData.slice(i, i + chunkSize));
+            // Create output directory if it doesn't exist
+            if (!basic_fs.existsSync(outputDir)) {
+                await fs.mkdir(outputDir, { recursive: true });
             }
 
-            // Convert each chunk to WAV
-            for (let i = 0; i < chunks.length; i++) {
-                // If input and output sample rates differ, perform resampling
-                const processedChunk = this.inputSampleRate !== this.sampleRate
-                    ? this.resamplePCM(chunks[i])
-                    : chunks[i];
-
-                const wavData = this.createWavBuffer(processedChunk);
-                await fs.writeFile(`${outputPrefix}_${i}.wav`, wavData);
+            // Handle different input formats
+            if (fileExt === '.pcm') {
+                // PCM needs conversion to WAV
+                return this.processRawPCM(inputPath, outputPrefix, maxChunkSizeInSeconds);
+            } else if (['.wav', '.mp3', '.m4a', '.mp4', '.mpeg', '.mpga', '.webm'].includes(fileExt)) {
+                // Already in a format compatible with Whisper - might need splitting
+                return this.processSupportedAudio(inputPath, outputPrefix, maxChunkSizeInSeconds);
+            } else {
+                throw new Error(`Unsupported audio format: ${fileExt}`);
             }
-
-            return chunks.length;
         } catch (error) {
-            throw new Error(`Error processing PCM file: ${error.message}`);
+            throw new Error(`Error preparing audio: ${error.message}`);
         }
     }
 
+    /**
+     * Process raw PCM files - convert to WAV and split if needed
+     */
+    async processRawPCM(inputPath, outputPrefix, maxChunkSizeInSeconds) {
+        // check if input path exists
+        if (!basic_fs.existsSync(inputPath)) {
+            throw new Error(`File not found: ${inputPath}`);
+        }
+
+        const pcmData = await fs.readFile(inputPath); // read the contents of the file
+        const fileSizeInMB = pcmData.length / (1024 * 1024);
+
+        // If the file is small enough, just convert the whole thing
+        if (fileSizeInMB <= 24) { // 25 is the limit of whisper
+            const wavData = this.createWavBuffer(pcmData); // format the buffer
+            const outputPath = `${outputPrefix}.wav`; // place the file in filename.wav
+            await fs.writeFile(outputPath, wavData);
+            return [outputPath]; // return an array with just one item (this is because of transcription)
+        }
+
+        // Otherwise, split and convert
+        // Calculate chunk size in bytes based on input sample rate
+        const bytesPerSecond = this.inputSampleRate * this.blockAlign;
+        const chunkSize = bytesPerSecond * maxChunkSizeInSeconds;
+
+        // Split into chunks
+        const outputFiles = [];
+        for (let i = 0, offset = 0; offset < pcmData.length; i++, offset += chunkSize) {
+            const chunk = pcmData.slice(offset, offset + chunkSize);
+
+            // Resample if needed
+            const processedChunk = this.inputSampleRate !== this.sampleRate
+                ? this.resamplePCM(chunk)
+                : chunk;
+
+            const wavData = this.createWavBuffer(processedChunk);
+            const chunkPath = `${outputPrefix}_${i.toString().padStart(3, '0')}.wav`;
+            await fs.writeFile(chunkPath, wavData);
+            outputFiles.push(chunkPath);
+        }
+
+        return outputFiles;
+    }
+
+    /**
+     * Process audio files already in a supported format, splitting if needed
+     */
+    async processSupportedAudio(inputPath, outputPrefix, maxChunkSizeInSeconds) {
+        const stats = basic_fs.statSync(inputPath);
+        const fileSizeInMB = stats.size / (1024 * 1024);
+
+        // If file is small enough for Whisper, just return its path
+        if (fileSizeInMB <= 24) {
+            return [inputPath];
+        }
+
+        // For larger files, use ffmpeg to split
+        const execAsync = promisify(exec);
+
+        const outputPattern = `${outputPrefix}_%03d${path.extname(inputPath)}`;
+
+        await execAsync(
+            `ffmpeg -i "${inputPath}" -f segment -segment_time ${maxChunkSizeInSeconds} -c copy "${outputPattern}"`
+        );
+
+        // Get generated files
+        const outputDir = path.dirname(outputPrefix);
+        const fileBase = path.basename(outputPrefix);
+        const files = await fs.readdir(outputDir);
+
+        return files
+            .filter(file => file.startsWith(fileBase + '_'))
+            .sort()
+            .map(file => path.join(outputDir, file));
+    }
+
+    /**
+     * Resample PCM data to match desired sample rate
+     */
     resamplePCM(pcmData) {
         // Simple linear interpolation resampling
         const ratio = this.inputSampleRate / this.sampleRate;
@@ -70,6 +158,9 @@ class WavConverter {
         return result;
     }
 
+    /**
+     * Create a WAV buffer from PCM data
+     */
     createWavBuffer(pcmData) {
         const wavHeader = Buffer.alloc(44);
 
@@ -83,7 +174,7 @@ class WavConverter {
         wavHeader.writeUInt32LE(16, 16);
         wavHeader.writeUInt16LE(1, 20);
         wavHeader.writeUInt16LE(this.channels, 22);
-        wavHeader.writeUInt32LE(this.sampleRate, 24);  // Using output sample rate
+        wavHeader.writeUInt32LE(this.sampleRate, 24);
         wavHeader.writeUInt32LE(this.byteRate, 28);
         wavHeader.writeUInt16LE(this.blockAlign, 32);
         wavHeader.writeUInt16LE(this.bitsPerSample, 34);
@@ -95,4 +186,3 @@ class WavConverter {
         return Buffer.concat([wavHeader, pcmData]);
     }
 }
-module.exports = WavConverter

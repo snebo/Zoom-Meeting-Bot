@@ -4,6 +4,14 @@ import cors from 'cors';
 import express, { json, urlencoded } from 'express';
 import routes from './src/routes/botRoutes.js'; // import routes from botRoutes.js
 
+import * as fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { getFile, transcribeAudio } from './audio-handler.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
 const app = express();
 app.use(json()); // for parsing application/json
 
@@ -24,6 +32,24 @@ app.use('/api', routes);
 app.get('/', (req, res) => {
     res.send('Welcome to the Qlip Recording API!');
 });
+
+app.get('/audio-transcribe', async (req, res) => {
+    try {
+        const fileName = 'example.pcm';
+        const audioFilePath = path.join(__dirname, 'out');
+        const result = await getFile(audioFilePath, fileName);
+
+        console.log(`filepath: ${result}`)
+        const transciption = transcribeAudio(result);
+        res.json({
+            captions: transciption.text,
+            audioFile: result
+        })
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ error: 'Error processing audio file' });
+    }
+})
 
 // setup error handling middleware
 app.use((err, req, res, next) => {
