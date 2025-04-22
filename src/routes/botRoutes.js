@@ -103,7 +103,7 @@ router.get('/meetings/:name', (req, res) => {
     const meeting_name = req.params.name;
     const info = registry.get(meeting_name);
     if (!info) {
-        return res.status(400).json({ message: 'meeting not found' });
+        return res.json({ message: 'meeting not found' });
     }
     res.json(info)
 })
