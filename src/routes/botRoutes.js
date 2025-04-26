@@ -108,5 +108,10 @@ router.get('/meetings/:name', (req, res) => {
     res.json(info)
 })
 
+router.get('/meetings', (req, res) => {
+    console.meetings = registry.getAll();
+    return res.json(meetings)
+})
+
 
 export default router;

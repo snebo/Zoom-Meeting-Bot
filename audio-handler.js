@@ -39,7 +39,7 @@ export async function transcribeAudio(audioFile) {
         const audioSegments = await processor.prepareAudioForTranscription(
             audioFile,
             tmpDir,
-            600 // 10 minutes max per segment
+            300 // 5 minutes max per segment
         );
 
         console.log(`Processing ${audioSegments.length} audio segments`);
