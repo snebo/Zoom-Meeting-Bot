@@ -109,7 +109,7 @@ router.get('/meetings/:name', (req, res) => {
 })
 
 router.get('/meetings', (req, res) => {
-    console.meetings = registry.getAll();
+    const meetings = registry.getAll();
     return res.json(meetings)
 })
 
