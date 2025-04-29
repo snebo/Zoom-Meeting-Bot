@@ -99,8 +99,8 @@ router.post('/join-meeting', limiter, async (req, res) => {
     }
 })
 
-router.get('/meetings/:name', (req, res) => {
-    const meeting_name = req.query.name;
+router.get('/meeting/:name', (req, res) => {
+    const meeting_name = req.params.name;
     const info = registry.get(meeting_name);
     if (!info) {
         return res.json({ message: 'meeting not found' });
