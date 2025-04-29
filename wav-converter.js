@@ -68,7 +68,7 @@ export class AudioProcessor {
         const fileSizeInMB = pcmData.length / (1024 * 1024);
 
         // If the file is small enough, just convert the whole thing
-        if (fileSizeInMB <= 24) { // 25 is the limit of whisper
+        if (fileSizeInMB <= 20) { // 25 is the limit of whisper
             const wavData = this.createWavBuffer(pcmData); // format the buffer
             const outputPath = `${outputPrefix}.wav`; // place the file in filename.wav
             await fs.writeFile(outputPath, wavData);
@@ -107,7 +107,7 @@ export class AudioProcessor {
         const fileSizeInMB = stats.size / (1024 * 1024);
 
         // If file is small enough for Whisper, just return its path
-        if (fileSizeInMB <= 24) {
+        if (fileSizeInMB <= 20) {
             return [inputPath];
         }
 

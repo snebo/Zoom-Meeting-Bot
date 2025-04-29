@@ -99,7 +99,7 @@ router.post('/join-meeting', limiter, async (req, res) => {
     }
 })
 
-router.get('/meetings/:name', (req, res) => {
+router.get('/meeting/:name', (req, res) => {
     const meeting_name = req.params.name;
     const info = registry.get(meeting_name);
     if (!info) {
