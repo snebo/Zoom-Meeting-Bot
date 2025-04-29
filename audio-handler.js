@@ -39,13 +39,21 @@ export async function transcribeAudio(audioFile) {
         const audioSegments = await processor.prepareAudioForTranscription(
             audioFile,
             tmpDir,
-            300 // 5 minutes max per segment
+            180 // 3 minutes max per segment (~20mb)
         );
 
         console.log(`Processing ${audioSegments.length} audio segments`);
 
         // Transcribe each segment
         const transcriptionPromises = audioSegments.map(async (segment, index) => {
+
+            const segmentSize = fs.statSync(segment).size;
+            const maxSize = 25 * 1024 * 1024; //25mb
+
+            if (segmentSize > maxSize) {
+                throw new Error(`Segment too large for Whisper: ${segment} is ${segmentSize} bytes`)
+            }
+
             console.log(`Transcribing segment ${index + 1}/${audioSegments.length}`);
 
             const transcription = await openai.audio.transcriptions.create({
@@ -79,15 +87,7 @@ export async function transcribeAudio(audioFile) {
                     console.warn(`Could not delete temporary file: ${segment}`, e);
                 }
             }
-
-            // try {
-            //     await fs.promises.rm(tmpDir, { recursive: true, force: true });
-            // } catch (e) {
-            //     console.warn(`Could not delete temporary directory: ${tmpDir}`, e);
-            // }
         }
-
-
         return completeTranscription;
     } catch (error) {
         console.error(`Transcription error: ${error.message}`);
