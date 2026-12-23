@@ -141,3 +141,7 @@ node_modules/*
 
 # server env files
 .env
+
+# TLS certificates and keys
+certificates/
+*.pem
