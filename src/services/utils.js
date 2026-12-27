@@ -9,8 +9,6 @@ dotenv.config(); // Load environment variables from .env file
 export async function getRefreshToken(REFRESH_TOKEN) {
     try {
         // Create authorization string (Base64 encoded client_id:client_secret)
-        console.log("values being sent: ", { "token": REFRESH_TOKEN, "client_id": process.env.ZOOM_CLIENT_ID, "client_secret": process.env.ZOOM_CLIENT_SECRET })
-
         const authorization = Buffer.from(`${process.env.ZOOM_CLIENT_ID}:${process.env.ZOOM_CLIENT_SECRET}`).toString('base64');
 
         // Make request to Zoom OAuth token endpoint
@@ -33,7 +31,6 @@ export async function getRefreshToken(REFRESH_TOKEN) {
             refresh_token: response.data.refresh_token,
             expires_in: response.data.expires_in
         };
-        console.log("server response: ", output)
         return output;
     } catch (error) {
         console.error('Error refreshing Zoom token:', error.response?.data || error.message);

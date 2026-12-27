@@ -79,9 +79,7 @@ router.post('/join-meeting', limiter, async (req, res) => {
             },
             "file_name": `${unique_container_name}_audio_rec.pcm`,
         })
-        console.log("metadata = ", registry.get(unique_container_name))
-
-        console.log('config:', config)
+        console.log(`saved ${unique_container_name}`)
 
         writeFileSync(CONFIG_PATH, tomlify(config, { space: 2 }));
 
