@@ -5,6 +5,7 @@ import path, { join } from 'path';
 import { fileURLToPath } from 'url';
 import { getFile, transcribeAudio } from './audio-handler.js';
 import { registry } from './src/registry.js';
+import { createMeetingTracker } from './src/meeting-tracker.js';
 
 const filepath = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(filepath);
@@ -127,6 +128,7 @@ function streamLogs(container, name) {
 
             // Use a more robust implementation that processes whole lines
             let pendingData = '';
+            const tracker = createMeetingTracker();
 
             stream.on('data', chunk => {
                 const logText = chunk.toString('utf8');
@@ -144,24 +146,16 @@ function streamLogs(container, name) {
                 // Keep the last line which might be incomplete
                 pendingData = lines.pop() || '';
 
-                // save loged users
-                const pendingParticipant = {};
-
                 // Check each complete line for our keyword
                 for (const line of lines) {
-                    // check for meeting start
-                    if (line.includes("⏳ connecting to the meeting")) {
-                        console.log(`✅ Meeting started detected in container`);
-                        try {
-                            registry.update(name, { status: 'connected' });
-                        } catch (err) {
-                            console.log("unable to update status: ", err);
-                        }
+                    const event = tracker.read(line);
+                    if (event === 'joined') {
+                        registry.update(name, tracker.snapshot());
                     }
-                    // check for meeting end
-                    if (!meetingEndedDetected && line.includes("✅ meeting ended")) {
+                    if (event === 'ended' && !meetingEndedDetected) {
                         console.log(`🔚 Meeting ended detected in container ${name}!`);
                         meetingEndedDetected = true;
+                        registry.update(name, tracker.snapshot());
 
                         handleMeetingEnded(container, name, logStream).catch(err => {
                             console.error(`Error during meeting ended cleanup: ${err.message}`);
@@ -169,36 +163,6 @@ function streamLogs(container, name) {
 
                         break;
                     }
-                    // save participants
-                    // first get their ids
-                    const participantId = line.match(/Participant ID: (\d+)/);
-                    const participantName = line.match(/Participant Name: (.+)/);
-                    if (participantId && participantName) {
-                        const id = participantId[1];
-                        const p_name = participantName[1];
-
-                        const meeting_data = registry.get(name) || { participants: { total_count: 0, list: [] } };
-                        // check if the user is already in the list
-                        if (pendingParticipant[id]) {
-                            console.log(`User ${p_name} (${id}) already logged.`);
-                        } else {
-                            pendingParticipant[id] = p_name;
-                            console.log(`User ${p_name} (${id}) logged.`);
-                            meeting_data.participants.list.push({
-                                id: id,
-                                name: p_name,
-                            });
-
-                            meeting_data.participants.total_count++;
-                        }
-                        // clear the participant id
-                        participantId = null;
-                        participantName = null;
-
-                        // appednd and update the registry
-                        registry.update(name, meeting_data)
-                    }
-
                 }
             });
         }
