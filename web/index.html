@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Qlip: a meeting bot that takes attendance and writes the transcript</title>
+  <meta name="description" content="Simulated demo of a headless Zoom meeting bot.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main>
+    <header>
+      <p class="brand">Qlip</p>
+      <h1>Send a bot to the meeting. Get back who came and what was said.</h1>
+      <p class="note">This is a simulation: the meetings and people are made up and nothing connects to Zoom. The server reads the same log lines the real bot prints.</p>
+    </header>
+
+    <form id="join">
+      <fieldset>
+        <legend>Which meeting?</legend>
+        <div id="meetings"><p class="muted" id="loading">Loading meetings.</p></div>
+      </fieldset>
+      <label for="botName">Name the bot shows in the meeting</label>
+      <div class="row">
+        <input id="botName" maxlength="40" value="Qlip bot" autocomplete="off">
+        <button type="submit" id="send" disabled>Send the bot in</button>
+      </div>
+    </form>
+    <p id="error" role="alert" hidden></p>
+
+    <section id="room" hidden aria-labelledby="roomTitle">
+      <div class="room-head">
+        <h2 id="roomTitle"></h2>
+        <p id="status" role="status"></p>
+      </div>
+      <ul id="tiles" aria-label="People seen in the meeting"></ul>
+      <details>
+        <summary>What the bot printed</summary>
+        <ol id="log"></ol>
+      </details>
+    </section>
+
+    <section id="minutes" hidden aria-labelledby="minutesTitle">
+      <h2 id="minutesTitle">Meeting record</h2>
+      <table>
+        <thead><tr><th>Who came</th><th>Joined after</th></tr></thead>
+        <tbody id="attendance"></tbody>
+      </table>
+      <h3>Transcript</h3>
+      <dl id="transcript"></dl>
+      <p class="muted">Speaker names are part of the demo script. The real bot transcribes the recording with Whisper, as one block of text.</p>
+      <button type="button" id="download">Download record</button>
+    </section>
+
+    <footer>
+      <a href="https://github.com/snebo/Zoom-Meeting-Bot">Source code on GitHub</a>
+    </footer>
+  </main>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

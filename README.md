@@ -1,317 +1,80 @@
-# Zoom Bot - Server Setup and Deployment Guide
+# Zoom Meeting Bot
 
-## Overview
+A headless bot that joins a Zoom meeting with the Meeting SDK for Linux, notes who joins, records the audio and transcribes it with OpenAI Whisper. A Node/Express API starts one Docker container per meeting.
 
-The Zoom Meeting Assistant Bot is an automated solution that handles Zoom meeting participation, recording, and transcription. Built on the Zoom Meeting SDK, it operates in a headless environment, making it perfect for automated meeting management and documentation.
+The C++ bot started from Zoom's [meeting-sdk-linux-sample](https://github.com/zoom/meetingsdk-linux-raw-recording-sample) (MIT).
 
----
+![The demo after a simulated meeting: attendance and transcript](docs/demo.png)
 
-## 1. System Requirements
+## Demo mode
 
-Ensure the following dependencies are installed on your system:
-
-- **Docker** (to containerize and run the Zoom bot)
-- **Node.js & npm** (to run the web server)
-- **Git** (to clone the repository)
-- **cURL** (for testing API endpoints)
-- **linux/wsl** (for running the Zoom bot)
-
----
-
-## Key Features
-
-- **Automated Meeting Management**
-
-  - Join meetings automatically
-  - Handle multiple concurrent sessions
-  - Support for both meeting IDs and URLs
-  - Automatic meeting cleanup
-
-- **Participant Tracking**
-
-  - Real-time participant monitoring
-  - Join/leave time tracking
-  - Participant analytics
-  - Historical attendance data
-
-- **Audio Processing**
-
-  - High-quality audio recording
-  - Real-time audio transcription
-  - Automatic file cleanup after 3 days
-  - Encrypted storage
-
-- **Scalable Architecture**
-
-  - Docker containerization
-  - Multiple concurrent meeting support
-  - Load balancing capabilities
-  - Resource optimization
-
-- **Real-time Updates**
-  - WebSocket integration
-  - Live participant updates
-  - Real-time transcription feed
-  - Status monitoring
-
----
-
-## Technical Architecture
-
-```
-┌─────────────────┐      ┌──────────────────┐
-│   Express API   │◄────►│  Zoom SDK Bot    │
-└────────┬────────┘      └──────────┬───────┘
-         │                          │
-         │                          │
-┌────────▼────────┐      ┌─────────▼───────┐
-│  WebSocket      │      │  Docker         │
-│  Server         │      │  Container      │
-└────────┬────────┘      └─────────────────┘
-         │
-         │
-┌────────▼────────┐
-│  Meeting Data   │
-│  Storage        │
-└─────────────────┘
-```
-
-## Use Cases
-
-**Medical Professionals**
-
-- Transcribe Therapy Sessions: Automatically transcribe patient sessions, allowing therapists to focus on their patients without the distraction of note-taking.
-- Record Patient Interactions: Capture audio of sessions for future reference, ensuring accurate documentation of patient progress.
-- Review and Reflect: Enable therapists to revisit sessions for self-reflection and professional development, enhancing the quality of care provided.
-
-## System Requirements
-
-- Node.js v14+
-- Docker
-- Linux environment (for headless browser support)
-- Minimum 2GB RAM per instance
-- Storage for audio recordings
-
-## Project Structure
-
-```
-project/
-├── src/
-│   ├── server.js              # Main Express server
-│   ├── audio-handler.js       # Audio processing logic
-│   └── utils/
-│       ├── encryption.js      # Data encryption
-│       └── validation.js      # Input validation
-├── docker/
-│   ├── Dockerfile            # Bot container definition
-│   └── docker-compose.yml    # Service orchestration
-├── config/
-│   └── default.toml          # Default configuration
-├── docs/
-│   ├── api.md               # API documentation
-│   ├── privacy.md           # Privacy policy
-│   └── terms.md             # Terms of service
-└── tests/
-    ├── unit/
-    └── integration/
-```
-
----
-
-## 2. Installation Guide
-
-### 2.1 Install Docker
-
-1. Update system packages:
-   ```bash
-   sudo apt update && sudo apt upgrade -y
-   ```
-2. Install required dependencies:
-   ```bash
-   sudo apt install -y ca-certificates curl gnupg
-   ```
-3. Add Docker’s official GPG key:
-   ```bash
-   sudo install -m 0755 -d /etc/apt/keyrings
-   curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo tee /etc/apt/keyrings/docker.asc > /dev/null
-   sudo chmod a+r /etc/apt/keyrings/docker.asc
-   ```
-4. Add the Docker repository:
-   ```bash
-   echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(lsb_release -cs) stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
-   ```
-5. Install Docker:
-   ```bash
-   sudo apt update
-   sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
-   ```
-6. Verify installation:
-   ```bash
-   docker --version
-   ```
-
-### 2.2 Install Cmake and Vcpkg
-
-1. install cmake and vcpkg
-
-   ```bash
-   sudo apt-get update && \
-   sudo apt-get install -y build-essential cmake
-   sudo apt-get install -y pkgconf
-   sudo apt-get install -y gtkmm-3.0
-   ```
-
-2. install missing libraries
-
-   ```bash
-   sudo apt-get install -y --no-install-recommends --no-install-suggests \
-    libx11-xcb1 \
-    libxcb-xfixes0 \
-    libxcb-shape0 \
-    libxcb-shm0 \
-    libxcb-randr0 \
-    libxcb-image0 \
-    libxcb-keysyms1 \
-    libxcb-xtest0
-   ```
-
-### 2.3 Install Node.js and npm
-
-1. Install Node.js (LTS version recommended):
-   ```bash
-   curl -fsSL https://deb.nodesource.com/setup_lts.x | sudo -E bash -
-   sudo apt install -y nodejs
-   ```
-2. Verify installation:
-   ```bash
-   node -v
-   npm -v
-   ```
-
----
-
-## 3. Setting Up the Zoom Bot
-
-### 3.1 Clone the Repository
-
-```bash
-git clone https://github.com/your-repo/zoom-bot.git
-cd zoom-bot
-```
-
-### 3.2 Install Dependencies
+The demo needs no Zoom account, Docker or API keys. **It is a simulation:** meetings, people and transcripts are scripted and nothing connects to Zoom. The scripted log lines go through the same parser (`src/meeting-tracker.js`) that reads a real bot container's output.
 
 ```bash
 npm install
+npm start                                   # API on http://localhost:5000
+
+# in a second terminal
+cd web
+API_URL=http://localhost:5000 npm run build
+npx serve dist                              # the web page
 ```
 
-### 3.3 Project Structure
+| Method | Path | Body / result |
+| --- | --- | --- |
+| `GET` | `/api/demo/scenarios` | the meetings you can pick |
+| `POST` | `/api/join-meeting` | `{ "scenario_id": "standup", "display_name": "Qlip bot" }` |
+| `GET` | `/api/meeting/:name` | status, participants, bot log, and the transcript once the meeting has ended |
 
-```
-/zoom-bot
-│── docker-compose.yml      # Docker Compose file for container setup
-│── Dockerfile              # Dockerfile for building the container
-│── config.toml             # Configuration file for the bot
-│── webserver.js            # API server to control the bot
-│── package.json            # Node.js dependencies
-│── entry.sh                # Startup script for the bot
-```
+Demo meetings live in memory and are lost when the server restarts.
 
----
+## Deploy the demo
 
-## 4. Running the Zoom Bot
+**API on Render:** New > Blueprint, then choose this repository. `render.yaml` creates a free web service in demo mode. Free services sleep when idle, so the first visit can take about a minute.
 
-### 4.1 Configure the Bot
+**Page on Vercel:** import the repository, set the root directory to `web`, and add the environment variable `API_URL` with the Render address. Redeploy after changing it.
 
-Edit `config.toml` with your Zoom credentials:
+## Live mode (the real bot)
 
-```toml
-client-id = "*****"
-display-name = "My Zoom Bot"
-client-secret = "*******"
-join-url = "https://us02web.zoom.us/j/123456789"
-meeting-id = ""
-password = ""
+Live mode needs a Linux (or WSL) machine with Docker, so it does not run on Render's or Vercel's free plans. It also needs a Zoom Meeting SDK app and an OpenAI API key.
 
-[RawAudio]
-file = "meeting-audio.pcm"
-```
+1. Copy `sample.config.toml` to `config.toml` and fill in the SDK client ID and secret.
+2. Build the bot image: `docker compose build`
+3. Create `.env`:
 
-### 4.2 Start the Docker Container
+   ```
+   APP_MODE=live
+   API_KEY=a-long-random-string
+   OPENAI_API_KEY=...
+   # only needed when join requests send a Zoom refresh_token
+   ZOOM_CLIENT_ID=...
+   ZOOM_CLIENT_SECRET=...
+   ```
+
+4. `npm install && npm start`
+
+Every `/api` request must send the key:
 
 ```bash
-docker-compose up --build -d
+curl -X POST http://localhost:5000/api/join-meeting \
+  -H "x-api-key: $API_KEY" -H "Content-Type: application/json" \
+  -d '{"display_name":"Qlip bot","join_url":"https://zoom.us/j/123456789"}'
+
+curl -H "x-api-key: $API_KEY" http://localhost:5000/api/meetings
 ```
 
-- `--build`: Ensures the image is rebuilt with updates.
-- `-d`: Runs the container in the background.
+The server will not start in live mode without `API_KEY`.
 
-To check running containers:
+## Limitations
+
+- The bot records people joining, not leaving.
+- Transcription starts after the meeting ends, not while it is running.
+- Meeting data is kept in memory and audio files are stored unencrypted on the server.
+- All meetings share one `config.toml`, so two join requests sent at the same moment can interfere.
+- Only record people who have agreed to be recorded.
+
+## Tests
 
 ```bash
-docker ps
+npm test
 ```
-
-To stop the bot:
-
-```bash
-docker-compose down
-```
-
----
-
-## 5. Running the Web Server
-
-### 5.1 Start the Server
-
-```bash
-node webserver.js
-```
-
-Server runs at **http://localhost:5000**.
-
----
-
-## 6. API Endpoints
-
-| **Method** | **Endpoint**                     | **Description**                    |
-| ---------- | -------------------------------- | ---------------------------------- |
-| `GET`      | `localhost:5000/config`          | Retrieve current bot configuration |
-| `POST`     | `localhost:5000/join-meeting`    | Update bot configuration           |
-| `GET`      | `localhost:5000/active/meetings` | Get active Zoom meetings           |
-
-### 6.1 Test API Endpoints
-
-#### Retrieve Configuration
-
-```bash
-curl http://localhost:5000/config
-```
-
-#### Update Configuration
-
-```bash
-curl -X POST http://localhost:5000/join-meeting -H "Content-Type: application/json" -d '{
-  "display_name": "Updated Bot Name",
-  "join_url": "https://example.zoom.us/j/987654321"
-}'
-```
-
-#### Get Active Meetings
-
-```bash
-curl http://localhost:5000/active/meetings
-```
-
----
-
-## 7. Debugging Common Issues
-
-| **Issue**                           | **Solution**                                            |
-| ----------------------------------- | ------------------------------------------------------- |
-| `docker-compose: command not found` | Install using `sudo apt install docker-compose`         |
-| `Error: no such service zoom-bot`   | Verify service name in `docker-compose.yml`             |
-| `config.toml not found`             | Ensure the file exists in the correct directory         |
-| `port already in use`               | Stop the process using `sudo lsof -i :3000` and restart |
-
----
