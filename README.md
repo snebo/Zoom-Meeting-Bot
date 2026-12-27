@@ -4,6 +4,10 @@ A headless bot that joins a Zoom meeting with the Meeting SDK for Linux, notes w
 
 The C++ bot is built on Zoom's Linux Meeting SDK sample code (MIT, see `LICENSE.md`).
 
+**Try the demo:** https://qlip-meeting-bot-demo.vercel.app (simulated; the first visit can take a minute while the server wakes)
+
+Demo API: https://zoom-meeting-bot-j51o.onrender.com/healthz
+
 ![The demo after a simulated meeting: attendance and transcript](docs/demo.png)
 
 ## Demo mode
