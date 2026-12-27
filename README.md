@@ -2,7 +2,7 @@
 
 A headless bot that joins a Zoom meeting with the Meeting SDK for Linux, notes who joins, records the audio and transcribes it with OpenAI Whisper. A Node/Express API starts one Docker container per meeting.
 
-The C++ bot started from Zoom's [meeting-sdk-linux-sample](https://github.com/zoom/meetingsdk-linux-raw-recording-sample) (MIT).
+The C++ bot is built on Zoom's Linux Meeting SDK sample code (MIT, see `LICENSE.md`).
 
 ![The demo after a simulated meeting: attendance and transcript](docs/demo.png)
 

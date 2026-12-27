@@ -31,6 +31,10 @@ async function api(path, options) {
 }
 
 async function loadMeetings() {
+    if (!API) {
+        $('meetings').replaceChildren(el('p', 'The demo server is not connected yet. Check back soon.', { className: 'muted' }));
+        return;
+    }
     const slow = setTimeout(() => {
         const note = $('loading');
         if (note) note.textContent = 'Waking the server. This can take up to a minute.';
